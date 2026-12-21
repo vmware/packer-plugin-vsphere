@@ -1,0 +1,61 @@
+<!-- Code generated from the comments of the NetworkAdapterConfig struct in builder/vsphere/clone/step_clone.go; DO NOT EDIT MANUALLY -->
+
+Configures each network adapter of the source when the virtual machine is
+cloned or deployed. Define one `network_adapters` block per source network
+adapter. Block 0 configures the adapter at `ip_wait_adapter_index` 0, block
+1 the adapter at index 1, and so on. Every argument is optional; an omitted
+argument, or an empty block, keeps the value from the source.
+
+HCL Example:
+
+```hcl
+
+	network_adapters {
+	  network      = "VM Network"
+	  network_card = "vmxnet3"
+	}
+	network_adapters {
+	  network = "blue-network"
+	}
+	network_adapters {
+	  mac_address = "00:50:56:ab:cd:ef"
+	  passthrough = false
+	}
+
+```
+
+JSON Example:
+
+```json
+
+	"network_adapters": [
+	  {
+	    "network": "VM Network",
+	    "network_card": "vmxnet3"
+	  },
+	  {
+	    "network": "blue-network"
+	  },
+	  {
+	    "mac_address": "00:50:56:ab:cd:ef",
+	    "passthrough": false
+	  }
+	],
+
+```
+
+~> **Note:** The number of blocks must equal the number of network adapters
+on the source. For `template`, the build fails before the clone when the
+counts differ. For `ovf_source`, it fails before the import; for a
+`content_library_source`, it fails after the deploy, and the virtual machine
+is destroyed.
+
+-> **Note:** `network_adapters` cannot be combined with `network` or
+`mac_address`.
+
+-> **Note:** Changing `network_card` replaces the adapters. They are
+recreated in index order, so `ip_wait_adapter_index` and
+`customize.network_interface` still refer to the same positions. The PCI
+slot of each adapter is kept.
+
+<!-- End of code generated from the comments of the NetworkAdapterConfig struct in builder/vsphere/clone/step_clone.go; -->

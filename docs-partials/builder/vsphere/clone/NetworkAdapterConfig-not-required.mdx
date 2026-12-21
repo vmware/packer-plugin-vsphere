@@ -1,0 +1,24 @@
+<!-- Code generated from the comments of the NetworkAdapterConfig struct in builder/vsphere/clone/step_clone.go; DO NOT EDIT MANUALLY -->
+
+- `network` (string) - The network to connect this adapter to. Uses the same forms as
+  `network`, such as a name, an inventory path, or a managed object ID.
+  When more than one network has the same name, `host` is used to choose
+  between them.
+  
+  Omit to keep the network of the source adapter for a template-backed
+  source. For an OVF-backed source, every OVF network is mapped to the
+  first `network` set in a block, and an adapter whose block omits
+  `network` stays on that network. An OVF-backed source that defines
+  networks requires `network` in at least one block.
+
+- `network_card` (string) - The network card type for this adapter. For example `vmxnet3`. Omit to
+  keep the type of the source adapter.
+
+- `mac_address` (string) - A manual MAC address for this adapter. For example `00:50:56:00:00:00`.
+  Does not require `network` in the same block. Omit to keep the address
+  produced by the clone or deploy.
+
+- `passthrough` (\*bool) - Enable (`true`) or disable (`false`) DirectPath I/O passthrough for this
+  adapter. Omit to keep the value of the source adapter.
+
+<!-- End of code generated from the comments of the NetworkAdapterConfig struct in builder/vsphere/clone/step_clone.go; -->

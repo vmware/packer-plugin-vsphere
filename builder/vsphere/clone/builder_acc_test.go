@@ -6,6 +6,7 @@ package clone
 
 import (
 	"archive/tar"
+	"cmp"
 	"crypto/tls"
 	"fmt"
 	"io"
@@ -13,6 +14,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -765,4 +767,157 @@ func checkMatrixJ(name string, acc env.AccConfig, libraryName, itemName string) 
 		return fmt.Errorf("unexpected content library item type %q, want ovf", item.Type)
 	}
 	return nil
+}
+
+// ---------------------------------------------------------------------------
+// Matrix K — Template Source with Network Adapters
+// ---------------------------------------------------------------------------
+
+const accAdapterMac = "00:50:56:00:00:51"
+
+func sourceAdapterCount(t *testing.T, acc env.AccConfig) int {
+	t.Helper()
+	d, err := acceptance.TestConn()
+	if err != nil {
+		t.Fatalf("cannot connect: %v", err)
+	}
+	template, err := d.FindVM(acc.Template)
+	if err != nil {
+		t.Fatalf("cannot find template %s: %v", acc.Template, err)
+	}
+	devices, err := template.Devices()
+	if err != nil {
+		t.Fatalf("cannot read template devices: %v", err)
+	}
+	n := len(devices.SelectByType((*types.VirtualEthernetCard)(nil)))
+	if n == 0 {
+		t.Skipf("template %s has no network adapters", acc.Template)
+	}
+	return n
+}
+
+func networkAdapterBlocks(acc env.AccConfig, n int) []map[string]any {
+	blocks := make([]map[string]any, n)
+	for i := range blocks {
+		blocks[i] = map[string]any{}
+	}
+	blocks[0] = map[string]any{"network": acc.Network, "mac_address": accAdapterMac}
+	if n > 1 {
+		blocks[1] = map[string]any{"passthrough": false}
+	}
+	return blocks
+}
+
+func TestAccCloneBuilder_MatrixK(t *testing.T) {
+	acceptance.RequireAcceptance(t)
+	acc := env.AccFromEnv()
+	n := sourceAdapterCount(t, acc)
+
+	config := cloneExampleConfig()
+	vmName := config["vm_name"].(string)
+	config["network_adapters"] = networkAdapterBlocks(acc, n)
+
+	testCase := &acctest.PluginTestCase{
+		Name:     "vsphere-clone-matrix-k",
+		Template: acceptance.RenderConfig("vsphere-clone", config),
+		Teardown: func() error {
+			return teardownVM(vmName)
+		},
+		Check: func(buildCommand *exec.Cmd, logfile string) error {
+			if err := checkBuildSucceeded(buildCommand, logfile); err != nil {
+				return err
+			}
+			return checkMatrixK(vmName, acc, n)
+		},
+	}
+	acctest.TestPlugin(t, testCase)
+}
+
+func sortedAdapters(vm driver.VirtualMachine) ([]*types.VirtualEthernetCard, error) {
+	devices, err := vm.Devices()
+	if err != nil {
+		return nil, fmt.Errorf("cannot read devices: %v", err)
+	}
+	var cards []*types.VirtualEthernetCard
+	for _, d := range devices.SelectByType((*types.VirtualEthernetCard)(nil)) {
+		cards = append(cards, d.(types.BaseVirtualEthernetCard).GetVirtualEthernetCard())
+	}
+	slices.SortFunc(cards, func(a, b *types.VirtualEthernetCard) int { return cmp.Compare(a.Key, b.Key) })
+	return cards, nil
+}
+
+func checkMatrixK(name string, acc env.AccConfig, n int) error {
+	d, vm, parent, rp, err := findVM(name)
+	if err != nil {
+		return err
+	}
+	if err := checkFolderAndResourcePool(d, parent, rp, acc); err != nil {
+		return err
+	}
+
+	cards, err := sortedAdapters(vm)
+	if err != nil {
+		return err
+	}
+	if len(cards) != n {
+		return fmt.Errorf("expected %d network adapters, got %d", n, len(cards))
+	}
+	first := cards[0]
+	if first.AddressType != string(types.VirtualEthernetCardMacTypeManual) || strings.ToLower(first.MacAddress) != accAdapterMac {
+		return fmt.Errorf("adapter 0: expected manual MAC %s, got %s %s", accAdapterMac, first.AddressType, first.MacAddress)
+	}
+	if n > 1 {
+		if p := cards[1].UptCompatibilityEnabled; p == nil || *p {
+			return fmt.Errorf("adapter 1: expected passthrough disabled, got %v", p)
+		}
+	}
+
+	template, err := d.FindVM(acc.Template)
+	if err != nil {
+		return fmt.Errorf("cannot find template: %v", err)
+	}
+	source, err := sortedAdapters(template)
+	if err != nil {
+		return err
+	}
+	if len(source) != n || strings.ToLower(source[0].MacAddress) == accAdapterMac {
+		return fmt.Errorf("template network adapters changed")
+	}
+	return nil
+}
+
+func TestAccCloneBuilder_MatrixKCountMismatch(t *testing.T) {
+	acceptance.RequireAcceptance(t)
+	acc := env.AccFromEnv()
+	n := sourceAdapterCount(t, acc)
+
+	config := cloneExampleConfig()
+	vmName := config["vm_name"].(string)
+	config["network_adapters"] = networkAdapterBlocks(acc, n+1)
+
+	testCase := &acctest.PluginTestCase{
+		Name:     "vsphere-clone-matrix-k-count-mismatch",
+		Template: acceptance.RenderConfig("vsphere-clone", config),
+		Teardown: func() error {
+			return teardownVM(vmName)
+		},
+		Check: func(buildCommand *exec.Cmd, logfile string) error {
+			if buildCommand.ProcessState == nil || buildCommand.ProcessState.ExitCode() == 0 {
+				return fmt.Errorf("expected the build to fail; logfile: %s", logfile)
+			}
+			log, err := os.ReadFile(logfile)
+			if err != nil {
+				return err
+			}
+			want := fmt.Sprintf("'network_adapters' has %d block(s), but the source has %d network adapter(s)", n+1, n)
+			if !strings.Contains(string(log), want) {
+				return fmt.Errorf("expected %q in the build log %s", want, logfile)
+			}
+			if _, _, _, _, err := findVM(vmName); err == nil {
+				return fmt.Errorf("a virtual machine was created despite the count mismatch")
+			}
+			return nil
+		},
+	}
+	acctest.TestPlugin(t, testCase)
 }

@@ -176,6 +176,7 @@ type ContentLibraryDeployConfig struct {
 
 	Network          string
 	MacAddress       string
+	NetworkAdapters  []AdapterConfig
 	Annotation       string
 	VAppProperties   map[string]string
 	DeploymentOption string

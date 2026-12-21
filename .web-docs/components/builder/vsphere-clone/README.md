@@ -71,6 +71,7 @@ Sources fall into two groups:
 | `disk_controller_type`   | Yes                   | No         |
 | `network`                | Yes                   | Yes        |
 | `mac_address`            | Yes                   | Yes        |
+| `network_adapters`       | Yes                   | Yes        |
 | `vapp.properties`        | Yes (if present)      | Yes        |
 | `vapp.deployment_option` | No                    | Yes        |
 
@@ -143,6 +144,13 @@ does not read those files.
   
   -> **Note:** For `ovf_source` and `content_library_source` OVF templates,
   `mac_address` can be set without `network`.
+
+- `network_adapters` ([]NetworkAdapterConfig) - Configures each network adapter of the source, in
+  `ip_wait_adapter_index` order. Cannot be combined with `network` or
+  `mac_address`. Refer to the
+  [network adapter configuration](#network-adapter-configuration) section.
+  
+  -> **Note:** Refer to the [Source Compatibility](#source-compatibility) section.
 
 - `notes` (string) - The annotations for the virtual machine.
 
@@ -295,6 +303,134 @@ clone options apply when deploying from a `content_library_source`.
 
 <!-- End of code generated from the comments of the ContentLibrarySourceConfig struct in builder/vsphere/clone/step_clone.go; -->
 
+
+### Network Adapter Configuration
+
+<!-- Code generated from the comments of the NetworkAdapterConfig struct in builder/vsphere/clone/step_clone.go; DO NOT EDIT MANUALLY -->
+
+Configures each network adapter of the source when the virtual machine is
+cloned or deployed. Define one `network_adapters` block per source network
+adapter. Block 0 configures the adapter at `ip_wait_adapter_index` 0, block
+1 the adapter at index 1, and so on. Every argument is optional; an omitted
+argument, or an empty block, keeps the value from the source.
+
+HCL Example:
+
+```hcl
+
+	network_adapters {
+	  network      = "VM Network"
+	  network_card = "vmxnet3"
+	}
+	network_adapters {
+	  network = "blue-network"
+	}
+	network_adapters {
+	  mac_address = "00:50:56:ab:cd:ef"
+	  passthrough = false
+	}
+
+```
+
+JSON Example:
+
+```json
+
+	"network_adapters": [
+	  {
+	    "network": "VM Network",
+	    "network_card": "vmxnet3"
+	  },
+	  {
+	    "network": "blue-network"
+	  },
+	  {
+	    "mac_address": "00:50:56:ab:cd:ef",
+	    "passthrough": false
+	  }
+	],
+
+```
+
+~> **Note:** The number of blocks must equal the number of network adapters
+on the source. For `template`, the build fails before the clone when the
+counts differ. For `ovf_source`, it fails before the import; for a
+`content_library_source`, it fails after the deploy, and the virtual machine
+is destroyed.
+
+-> **Note:** `network_adapters` cannot be combined with `network` or
+`mac_address`.
+
+-> **Note:** Changing `network_card` replaces the adapters. They are
+recreated in index order, so `ip_wait_adapter_index` and
+`customize.network_interface` still refer to the same positions. The PCI
+slot of each adapter is kept.
+
+<!-- End of code generated from the comments of the NetworkAdapterConfig struct in builder/vsphere/clone/step_clone.go; -->
+
+
+**Optional:**
+
+<!-- Code generated from the comments of the NetworkAdapterConfig struct in builder/vsphere/clone/step_clone.go; DO NOT EDIT MANUALLY -->
+
+- `network` (string) - The network to connect this adapter to. Uses the same forms as
+  `network`, such as a name, an inventory path, or a managed object ID.
+  When more than one network has the same name, `host` is used to choose
+  between them.
+  
+  Omit to keep the network of the source adapter for a template-backed
+  source. For an OVF-backed source, every OVF network is mapped to the
+  first `network` set in a block, and an adapter whose block omits
+  `network` stays on that network. An OVF-backed source that defines
+  networks requires `network` in at least one block.
+
+- `network_card` (string) - The network card type for this adapter. For example `vmxnet3`. Omit to
+  keep the type of the source adapter.
+
+- `mac_address` (string) - A manual MAC address for this adapter. For example `00:50:56:00:00:00`.
+  Does not require `network` in the same block. Omit to keep the address
+  produced by the clone or deploy.
+
+- `passthrough` (\*bool) - Enable (`true`) or disable (`false`) DirectPath I/O passthrough for this
+  adapter. Omit to keep the value of the source adapter.
+
+<!-- End of code generated from the comments of the NetworkAdapterConfig struct in builder/vsphere/clone/step_clone.go; -->
+
+
+Without `network_adapters`, `network` and `mac_address` configure only the
+primary network adapter, as described in the
+[clone configuration](#clone-configuration) section.
+
+An empty block keeps that adapter as created from the source. The following
+example keeps the first adapter and connects the second to another network:
+
+HCL Example:
+
+```hcl
+network_adapters {}
+
+network_adapters {
+  network = "blue-network"
+}
+```
+
+JSON Example:
+
+```json
+"network_adapters": [
+  {},
+  {
+    "network": "blue-network"
+  }
+]
+```
+
+-> **Note:** Adapters are matched in ascending device key order, the same order
+used by `ip_wait_adapter_index` and `customize.network_interface`. The PCI slot
+number does not determine the order.
+
+-> **Note:** `remove_network_adapter` still removes every network adapter after
+shutdown.
 
 ### Storage Configuration
 

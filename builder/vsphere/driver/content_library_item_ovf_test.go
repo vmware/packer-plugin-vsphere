@@ -191,7 +191,7 @@ func TestBuildContentLibraryOvfNetworkMappings(t *testing.T) {
 	d := &VCenterDriver{}
 
 	t.Run("No OVF networks", func(t *testing.T) {
-		mappings, err := d.buildContentLibraryOvfNetworkMappings("VM Network", vcenter.FilterResponse{})
+		mappings, err := d.buildContentLibraryOvfNetworkMappings("VM Network", vcenter.FilterResponse{}, false)
 		if err != nil {
 			t.Fatalf("unexpected error: %v", err)
 		}
@@ -203,11 +203,20 @@ func TestBuildContentLibraryOvfNetworkMappings(t *testing.T) {
 	t.Run("OVF networks require network config", func(t *testing.T) {
 		_, err := d.buildContentLibraryOvfNetworkMappings("", vcenter.FilterResponse{
 			Networks: []string{"VM Network", "Management"},
-		})
+		}, false)
 		if err == nil {
 			t.Fatal("expected error but got none")
 		}
 		if !strings.Contains(err.Error(), "OVF requires network mapping for VM Network, Management") {
+			t.Fatalf("unexpected error: %v", err)
+		}
+	})
+
+	t.Run("OVF networks require a network on a network_adapters block", func(t *testing.T) {
+		_, err := d.buildContentLibraryOvfNetworkMappings("", vcenter.FilterResponse{
+			Networks: []string{"VM Network"},
+		}, true)
+		if err == nil || !strings.Contains(err.Error(), "set 'network' on at least one 'network_adapters' block") {
 			t.Fatalf("unexpected error: %v", err)
 		}
 	})

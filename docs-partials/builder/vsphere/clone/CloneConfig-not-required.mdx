@@ -56,6 +56,13 @@
   -> **Note:** For `ovf_source` and `content_library_source` OVF templates,
   `mac_address` can be set without `network`.
 
+- `network_adapters` ([]NetworkAdapterConfig) - Configures each network adapter of the source, in
+  `ip_wait_adapter_index` order. Cannot be combined with `network` or
+  `mac_address`. Refer to the
+  [network adapter configuration](#network-adapter-configuration) section.
+  
+  -> **Note:** Refer to the [Source Compatibility](#source-compatibility) section.
+
 - `notes` (string) - The annotations for the virtual machine.
 
 - `destroy` (bool) - Destroy the virtual machine after the build is complete.
