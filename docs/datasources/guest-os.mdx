@@ -1,0 +1,132 @@
+---
+modeline: |
+  vim: set ft=pandoc:
+description: |
+  This data source checks which guest operating system identifiers a compute
+  cluster or ESX host supports for creating virtual machines with a virtual
+  hardware version, and returns the recommended settings for a guest operating
+  system. Use it to fail a build before a virtual machine is created when the
+  requested `guest_os_type` and `vm_version` combination is not supported.
+page_title: vSphere Guest OS - Data Source
+sidebar_title: vSphere Guest OS
+---
+
+# Guest OS Data Source
+
+Type: `vsphere-guest-os`
+Artifact BuilderId: `vsphere.guest-os`
+
+This data source checks which guest operating system identifiers a compute
+cluster or ESX host supports for creating virtual machines with a virtual
+hardware version, and returns the recommended settings for a guest operating
+system. Use it to fail a build before a virtual machine is created when the
+requested `guest_os_type` and `vm_version` combination is not supported.
+
+The data source queries the environment browser of the cluster, or of the
+compute resource that contains the host, and makes no changes to vSphere. A
+read-only role is sufficient.
+
+Only hosts that can run new virtual machines are considered: connected,
+powered on, and not in maintenance mode. For a cluster, other hosts are
+ignored, and a value is reported as supported when at least one eligible host
+supports it, because vSphere selects the host when the virtual machine is
+created. A cluster with no eligible hosts, or a `host` that is not eligible,
+results in an error.
+
+The data source returns an error when:
+
+- `vm_version` is set and virtual machines cannot be created with that
+  version. The error lists the supported versions.
+- `guest_os_type` is set and virtual machines cannot be created with that
+  identifier and hardware version. The match is case-sensitive. When an
+  identifier differs only by case, the error suggests it (for example,
+  `did you mean windows2022srvNext_64Guest?`); otherwise it lists up to five
+  similar identifiers.
+- `guest_os_type` is set and its support level is not in
+  `allowed_support_levels`. The error names the support level.
+
+~> **Note:** Data sources are evaluated when a build starts. `packer validate`
+runs this check only with `-evaluate-datasources`; otherwise the outputs are
+placeholders.
+
+## Configuration Reference
+
+**Optional:**
+
+@include 'datasource/guestos/Config-not-required.mdx'
+
+### Connection Configuration
+
+**Optional:**
+
+@include 'builder/vsphere/common/ConnectConfig-not-required.mdx'
+
+## Output
+
+@include 'datasource/guestos/DatasourceOutput.mdx'
+
+## Example Usage
+
+### Confirm a Guest OS and Hardware Version
+
+```hcl
+data "vsphere-guest-os" "check" {
+  vcenter_server = "vc01.example.com"
+  username       = "administrator@vsphere.local"
+  password       = "VMware1!"
+  datacenter     = "dc-01"
+  cluster        = "w01-cl01"
+  vm_version     = 21
+  guest_os_type  = "windows2022srvNext_64Guest"
+}
+
+source "vsphere-iso" "example" {
+  vcenter_server = "vc01.example.com"
+  username       = "administrator@vsphere.local"
+  password       = "VMware1!"
+  datacenter     = "dc-01"
+  cluster        = "w01-cl01"
+  datastore      = "w01-cl01-vsan01"
+  vm_name        = "windows-server-2025"
+  guest_os_type  = data.vsphere-guest-os.check.guest_os_type
+  vm_version     = data.vsphere-guest-os.check.vm_version
+  firmware       = data.vsphere-guest-os.check.firmware
+  RAM            = data.vsphere-guest-os.check.recommended_mem_mb
+  communicator   = "none"
+}
+
+build {
+  sources = ["source.vsphere-iso.example"]
+}
+```
+
+### List Linux Guest OS Identifiers on a Host
+
+```hcl
+data "vsphere-guest-os" "linux" {
+  vcenter_server = "vc01.example.com"
+  username       = "administrator@vsphere.local"
+  password       = "VMware1!"
+  datacenter     = "dc-01"
+  host           = "esx-01.example.com"
+  family         = "linuxGuest"
+}
+
+locals {
+  linux_guest_os_types = data.vsphere-guest-os.linux.guest_os_types
+}
+```
+
+### Allow Only Fully Supported Guest Operating Systems
+
+```hcl
+data "vsphere-guest-os" "strict" {
+  vcenter_server         = "vc01.example.com"
+  username               = "administrator@vsphere.local"
+  password               = "VMware1!"
+  datacenter             = "dc-01"
+  cluster                = "w01-cl01"
+  guest_os_type          = "rhel9_64Guest"
+  allowed_support_levels = ["supported"]
+}
+```

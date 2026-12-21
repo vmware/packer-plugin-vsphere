@@ -1,0 +1,50 @@
+<!-- Code generated from the comments of the DatasourceOutput struct in datasource/guestos/data.go; DO NOT EDIT MANUALLY -->
+
+- `vm_version` (int) - The virtual hardware version that was checked: `vm_version` when set,
+  otherwise the default hardware version of the cluster or host. Can be
+  passed to the `vm_version` option of the builders.
+
+- `guest_os_types` ([]string) - The guest operating system identifiers that can be used to create
+  virtual machines with the hardware version, filtered by `family` when
+  set, in sorted order.
+
+- `guest_os_type` (string) - The confirmed guest operating system identifier. Can be passed to the
+  `guest_os_type` option of the builders. Empty when `guest_os_type` is not
+  set, as are the remaining outputs.
+
+- `full_name` (string) - The full name of the guest operating system
+  (e.g. `Red Hat Enterprise Linux 9 (64-bit)`).
+
+- `family` (string) - The guest operating system family (e.g. `windowsGuest`).
+
+- `support_level` (string) - The support level of the guest operating system (e.g. `supported`).
+
+- `recommended_firmware` (string) - The recommended firmware type (e.g. `efi` or `bios`).
+
+- `firmware` (string) - The recommended firmware as a value for the `firmware` option of the
+  builders: `efi-secure` when the recommended firmware is `efi` and UEFI
+  Secure Boot is enabled by default (`default_secure_boot`), otherwise
+  `efi` or `bios`. Empty when vSphere reports no recommendation, which
+  leaves the builder default in place.
+
+- `supported_firmware` ([]string) - The supported firmware types. Empty when `guest_os_type` is not set.
+
+- `recommended_disk_controller` (string) - The recommended disk controller type.
+
+- `recommended_scsi_controller` (string) - The recommended SCSI controller type.
+
+- `recommended_ethernet_card` (string) - The recommended network adapter type.
+
+- `recommended_mem_mb` (int) - The recommended memory size, in MB.
+
+- `recommended_disk_size_mb` (int) - The recommended disk size, in MB.
+
+- `supports_secure_boot` (bool) - Whether UEFI Secure Boot is supported.
+
+- `default_secure_boot` (bool) - Whether UEFI Secure Boot is enabled by default.
+
+- `supports_tpm20` (bool) - Whether a TPM 2.0 device is supported.
+
+- `recommended_tpm20` (bool) - Whether a TPM 2.0 device is recommended.
+
+<!-- End of code generated from the comments of the DatasourceOutput struct in datasource/guestos/data.go; -->

@@ -1,0 +1,108 @@
+---
+modeline: |
+  vim: set ft=pandoc:
+description: |
+  This data source checks which virtual hardware versions a compute cluster or
+  ESX host supports for creating virtual machines and returns the supported,
+  default, and latest versions. Use it to fail a build before a virtual machine
+  is created when the requested `vm_version` is not supported.
+page_title: vSphere Hardware Version - Data Source
+sidebar_title: vSphere Hardware Version
+---
+
+# Hardware Version Data Source
+
+Type: `vsphere-hardware-version`
+Artifact BuilderId: `vsphere.hardware-version`
+
+This data source checks which virtual hardware versions a compute cluster or
+ESX host supports for creating virtual machines and returns the supported,
+default, and latest versions. Use it to fail a build before a virtual machine
+is created when the requested `vm_version` is not supported.
+
+The data source queries the environment browser of the cluster, or of the
+compute resource that contains the host, and makes no changes to vSphere. A
+read-only role is sufficient.
+
+Only hosts that can run new virtual machines are considered: connected,
+powered on, and not in maintenance mode. For a cluster, other hosts are
+ignored, and a value is reported as supported when at least one eligible host
+supports it, because vSphere selects the host when the virtual machine is
+created. A cluster with no eligible hosts, or a `host` that is not eligible,
+results in an error.
+
+When `vm_version` is set and virtual machines cannot be created with that
+version, the data source returns an error that names the cluster or host and
+lists the supported versions, for example:
+
+```text
+vmx-22 is not supported for creation on cluster w01-cl01; supported: 17, 18, 19, 20, 21
+```
+
+~> **Note:** Data sources are evaluated when a build starts. `packer validate`
+runs this check only with `-evaluate-datasources`; otherwise the outputs are
+placeholders.
+
+## Configuration Reference
+
+**Optional:**
+
+@include 'datasource/hardwareversion/Config-not-required.mdx'
+
+### Connection Configuration
+
+**Optional:**
+
+@include 'builder/vsphere/common/ConnectConfig-not-required.mdx'
+
+## Output
+
+@include 'datasource/hardwareversion/DatasourceOutput.mdx'
+
+## Example Usage
+
+### Confirm a Hardware Version
+
+```hcl
+data "vsphere-hardware-version" "check" {
+  vcenter_server = "vc01.example.com"
+  username       = "administrator@vsphere.local"
+  password       = "VMware1!"
+  datacenter     = "dc-01"
+  cluster        = "w01-cl01"
+  vm_version     = 21
+}
+
+source "vsphere-iso" "example" {
+  vcenter_server = "vc01.example.com"
+  username       = "administrator@vsphere.local"
+  password       = "VMware1!"
+  datacenter     = "dc-01"
+  cluster        = "w01-cl01"
+  datastore      = "w01-cl01-vsan01"
+  vm_name        = "linux-debian"
+  guest_os_type  = "debian12_64Guest"
+  vm_version     = data.vsphere-hardware-version.check.vm_version
+  communicator   = "none"
+}
+
+build {
+  sources = ["source.vsphere-iso.example"]
+}
+```
+
+### Use the Latest Supported Version on a Host
+
+```hcl
+data "vsphere-hardware-version" "host" {
+  vcenter_server = "vc01.example.com"
+  username       = "administrator@vsphere.local"
+  password       = "VMware1!"
+  datacenter     = "dc-01"
+  host           = "esx-01.example.com"
+}
+
+locals {
+  vm_version = data.vsphere-hardware-version.host.latest_version
+}
+```

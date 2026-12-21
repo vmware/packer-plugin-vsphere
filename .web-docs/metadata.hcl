@@ -61,6 +61,16 @@ integration {
   }
   component {
     type = "data-source"
+    name = "vSphere Hardware Version"
+    slug = "vsphere-hardware-version"
+  }
+  component {
+    type = "data-source"
+    name = "vSphere Guest OS"
+    slug = "vsphere-guest-os"
+  }
+  component {
+    type = "data-source"
     name = "vSphere Resource Pool"
     slug = "vsphere-resource-pool"
   }
