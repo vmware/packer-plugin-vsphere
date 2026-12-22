@@ -500,6 +500,23 @@ func (sim *Simulator) ApplyComputeClusterConfiguration(clusterConfigs []Simulate
 	return nil
 }
 
+// ConfigureEnvironmentBrowser calls configure with the simulated environment
+// browser of a compute resource (a cluster or the compute resource of a
+// standalone host), so tests can set the descriptors and configuration options
+// it returns. Call it before the environment browser is queried.
+func (sim *Simulator) ConfigureEnvironmentBrowser(computeResource types.ManagedObjectReference, configure func(*simulator.EnvironmentBrowser)) error {
+	browser, err := object.NewComputeResource(sim.Client.Client, computeResource).EnvironmentBrowser(sim.Ctx)
+	if err != nil {
+		return fmt.Errorf("failed to retrieve environment browser for %s: %w", computeResource.Value, err)
+	}
+	simBrowser, ok := sim.Model.Map().Get(browser.Reference()).(*simulator.EnvironmentBrowser)
+	if !ok || simBrowser == nil {
+		return fmt.Errorf("failed to resolve simulator environment browser for %s", computeResource.Value)
+	}
+	configure(simBrowser)
+	return nil
+}
+
 // ApplyResourcePoolConfiguration creates nested resource pools under compute
 // cluster roots and attaches tags.
 func (sim *Simulator) ApplyResourcePoolConfiguration(poolConfigs []SimulatedResourcePoolConfig) error {

@@ -1,0 +1,19 @@
+<!-- Code generated from the comments of the Config struct in datasource/hardwareversion/data.go; DO NOT EDIT MANUALLY -->
+
+- `cluster` (string) - The compute cluster to check, by inventory name or path
+  (e.g. `w01-cl01` or `/dc-01/host/w01-cl01`). Exactly one of `cluster`
+  or `host` is required. Only hosts that are connected, powered on, and
+  not in maintenance mode are considered; a value is reported as supported
+  when at least one of them supports it.
+
+- `host` (string) - The ESXi host to check, by inventory name or path
+  (e.g. `esx-01.example.com`). Exactly one of `cluster` or `host` is
+  required. The host must be connected, powered on, and not in maintenance
+  mode. Only the hardware versions available on this host are
+  considered.
+
+- `vm_version` (uint) - A virtual hardware version to confirm (e.g. `19` for `vmx-19`). When set,
+  the data source returns an error if virtual machines cannot be created
+  with this version on the cluster or host.
+
+<!-- End of code generated from the comments of the Config struct in datasource/hardwareversion/data.go; -->

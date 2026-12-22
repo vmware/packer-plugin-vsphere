@@ -16,6 +16,8 @@ import (
 	"github.com/vmware/packer-plugin-vsphere/datasource/contentlibraryitem"
 	"github.com/vmware/packer-plugin-vsphere/datasource/datastore"
 	"github.com/vmware/packer-plugin-vsphere/datasource/datastorecluster"
+	"github.com/vmware/packer-plugin-vsphere/datasource/guestos"
+	"github.com/vmware/packer-plugin-vsphere/datasource/hardwareversion"
 	"github.com/vmware/packer-plugin-vsphere/datasource/host"
 	"github.com/vmware/packer-plugin-vsphere/datasource/network"
 	"github.com/vmware/packer-plugin-vsphere/datasource/resourcepool"
@@ -35,6 +37,8 @@ func main() {
 	pps.RegisterDatasource("content-library-item", new(contentlibraryitem.Datasource))
 	pps.RegisterDatasource("datastore", new(datastore.Datasource))
 	pps.RegisterDatasource("datastore-cluster", new(datastorecluster.Datasource))
+	pps.RegisterDatasource("guest-os", new(guestos.Datasource))
+	pps.RegisterDatasource("hardware-version", new(hardwareversion.Datasource))
 	pps.RegisterDatasource("host", new(host.Datasource))
 	pps.RegisterDatasource("network", new(network.Datasource))
 	pps.RegisterDatasource("resource-pool", new(resourcepool.Datasource))

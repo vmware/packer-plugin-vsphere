@@ -23,6 +23,8 @@ component_display_name() {
     datastore-cluster) echo "Datastore Cluster" ;;
     host) echo "Host" ;;
     compute-cluster) echo "Compute Cluster" ;;
+    hardware-version) echo "Hardware Version" ;;
+    guest-os) echo "Guest OS" ;;
     resource-pool) echo "Resource Pool" ;;
     network) echo "Network" ;;
     content-library) echo "Content Library" ;;

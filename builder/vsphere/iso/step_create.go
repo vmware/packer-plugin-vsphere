@@ -98,10 +98,14 @@ type CreateConfig struct {
 	// ```powershell
 	// Connect-VIServer -Server "vc01.example.com" -User "administrator@vsphere.local" -Password "password"
 	// $esxHost = Get-VMHost -Name "esx01.example.com"
-	// $environmentBrowser = Get-View -Id $esxHost.ExtensionData.Parent.ExtensionData.ConfigManager.EnvironmentBrowser
-	// $vmxVersion = ($environmentBrowser.QueryConfigOptionDescriptor() | Where-Object DefaultConfigOption).Key
-	// $osDescriptor = $environmentBrowser.QueryConfigOption($vmxVersion, $null).GuestOSDescriptor
-	// $osDescriptor | Select-Object Id, Fullname
+	// $compute = Get-View -Id $esxHost.ExtensionData.Parent
+	// $browser = Get-View -Id $compute.EnvironmentBrowser
+	// $spec = New-Object VMware.Vim.EnvironmentBrowserConfigOptionQuerySpec
+	// $spec.Host = $esxHost.ExtensionData.MoRef
+	// # Optional: set a hardware version; defaults to the host's default.
+	// # $spec.Key = "vmx-21"
+	// $options = $browser.QueryConfigOptionEx($spec)
+	// $options.GuestOSDescriptor | Where-Object SupportedForCreate | Select-Object Id, FullName
 	// ```
 	GuestOSType   string               `mapstructure:"guest_os_type"`
 	StorageConfig common.StorageConfig `mapstructure:",squash"`
