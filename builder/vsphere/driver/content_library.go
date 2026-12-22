@@ -6,6 +6,7 @@ package driver
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log"
 	"path"
@@ -62,24 +63,27 @@ func (d *VCenterDriver) FindContentLibraryItemUUID(libraryId string, name string
 	return item.ID, nil
 }
 
-// FindContentLibraryFileDatastorePath checks if the provided ISO path belongs
-// to a content library and retrieves its datastore path. Returns the datastore
-// path if the ISO path is a content library path or an error if the path is
-// not identified as a content library path or if the retrieval process fails.
+// ErrNotContentLibraryPath means the path should be treated as a datastore path.
+var ErrNotContentLibraryPath = errors.New("not a content library path")
+
+// FindContentLibraryFileDatastorePath returns the datastore path of a content
+// library ISO file. The error wraps ErrNotContentLibraryPath when the path does
+// not name a content library.
 func (d *VCenterDriver) FindContentLibraryFileDatastorePath(isoPath string) (string, error) {
 	log.Printf("Check if ISO path is a Content Library path")
-	err := d.RestClient.Login(d.Ctx)
+	// Later steps reuse this session without logging in; Driver.Cleanup ends it.
+	err := d.RestClient.ensureLogin(d.Ctx)
 	if err != nil {
 		log.Printf("vCenter client not available. ISO path not identified as a Content Library path")
-		return isoPath, err
+		return isoPath, fmt.Errorf("%w: %w", ErrNotContentLibraryPath, err)
 	}
 
 	libraryFilePath := &LibraryFilePath{path: isoPath}
-	err = libraryFilePath.Validate()
-	if err != nil {
+	if err := libraryFilePath.Validate(); err != nil {
 		log.Printf("ISO path not identified as a Content Library path")
-		return isoPath, err
+		return isoPath, fmt.Errorf("%w: %w", ErrNotContentLibraryPath, err)
 	}
+
 	libraryName := libraryFilePath.GetLibraryName()
 	itemName := libraryFilePath.GetLibraryItemName()
 	isoFile := libraryFilePath.GetFileName()
@@ -87,29 +91,31 @@ func (d *VCenterDriver) FindContentLibraryFileDatastorePath(isoPath string) (str
 	lib, err := d.FindContentLibraryByName(libraryName)
 	if err != nil {
 		log.Printf("ISO path not identified as a Content Library path")
-		return isoPath, err
+		return isoPath, fmt.Errorf("%w: %w", ErrNotContentLibraryPath, err)
 	}
 	log.Printf("ISO path identified as a Content Library path")
 	log.Printf("Finding the equivalent datastore path for the Content Library ISO file path")
 	libItem, err := d.FindContentLibraryItem(lib.library.ID, itemName)
 	if err != nil {
 		log.Printf("[WARN] Content library item %s not found: %s", itemName, err)
-		return isoPath, err
+		return isoPath, fmt.Errorf("content library %q: item %q not found: %w", libraryName, itemName, err)
+	}
+	if len(lib.library.Storage) == 0 {
+		return isoPath, fmt.Errorf("content library %q has no datastore storage backing", libraryName)
 	}
 	datastoreName, err := d.GetDatastoreName(lib.library.Storage[0].DatastoreID)
 	if err != nil {
 		log.Printf("[WARN] Datastore not found for content library %s", libraryName)
-		return isoPath, err
+		return isoPath, fmt.Errorf("content library %q: error finding backing datastore: %w", libraryName, err)
 	}
 	libItemDir := fmt.Sprintf("[%s] contentlib-%s/%s", datastoreName, lib.library.ID, libItem.ID)
 
 	isoFilePath, err := d.GetDatastoreFilePath(lib.library.Storage[0].DatastoreID, libItemDir, isoFile)
 	if err != nil {
 		log.Printf("[WARN] Datastore path not found for %s", isoFile)
-		return isoPath, err
+		return isoPath, fmt.Errorf("content library %q, item %q: error finding file %q: %w", libraryName, itemName, isoFile, err)
 	}
 
-	_ = d.RestClient.Logout(d.Ctx)
 	return path.Join(libItemDir, isoFilePath), nil
 }
 

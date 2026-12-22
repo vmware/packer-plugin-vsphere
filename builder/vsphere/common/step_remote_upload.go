@@ -11,6 +11,8 @@ import (
 
 	"github.com/hashicorp/packer-plugin-sdk/multistep"
 	packersdk "github.com/hashicorp/packer-plugin-sdk/packer"
+	"github.com/vmware/govmomi/fault"
+	"github.com/vmware/govmomi/vim25/types"
 	"github.com/vmware/packer-plugin-vsphere/builder/vsphere/driver"
 )
 
@@ -116,9 +118,9 @@ func (s *StepRemoteUpload) uploadFile(path string, d driver.Driver, ui packersdk
 	ui.Sayf("Uploading %s to %s...", filename, remoteDirectory)
 
 	// Check if the remote cache directory exists. If not, create it.
-	if !ds.DirExists(remotePath) {
+	if !ds.DirExists(remoteCachePath) {
 		ui.Sayf("Remote cache directory does not exist; creating %s...", remoteDirectory)
-		if err := ds.MakeDirectory(remoteDirectory); err != nil {
+		if err := ds.MakeDirectory(remoteDirectory); err != nil && !fault.Is(err, &types.FileAlreadyExists{}) {
 			return "", err
 		}
 	}

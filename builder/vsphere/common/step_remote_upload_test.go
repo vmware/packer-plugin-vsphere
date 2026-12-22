@@ -7,10 +7,14 @@ package common
 import (
 	"context"
 	"fmt"
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/hashicorp/packer-plugin-sdk/multistep"
+	"github.com/vmware/govmomi/simulator"
 	"github.com/vmware/packer-plugin-vsphere/builder/vsphere/driver"
+	"github.com/vmware/packer-plugin-vsphere/testing/vcsim"
 )
 
 func TestStepRemoteUpload_Run(t *testing.T) {
@@ -71,5 +75,51 @@ func TestStepRemoteUpload_SkipRun(t *testing.T) {
 	}
 	if _, ok := state.GetOk("iso_remote_path"); ok {
 		t.Fatalf("unexpected state: '%s' should not be found", "iso_remote_path")
+	}
+}
+
+func TestStepRemoteUpload_Simulator(t *testing.T) {
+	model := simulator.VPX()
+	model.Machine = 1
+	model.Pod = 1
+	sim, err := vcsim.NewSimulator(model)
+	if err != nil {
+		t.Fatalf("unexpected error: %s", err)
+	}
+	t.Cleanup(sim.Stop)
+	if err := sim.ApplyDatastoreClusterConfiguration([]vcsim.SimulatedDatastoreClusterConfig{
+		{Name: "ds-cluster", MemberIndexes: []int{0}},
+	}); err != nil {
+		t.Fatalf("unexpected error: %s", err)
+	}
+	d := newSimulatorDriver(sim)
+	ds, _, err := d.SelectDatastoreFromCluster("ds-cluster")
+	if err != nil {
+		t.Fatalf("unexpected error: %s", err)
+	}
+
+	dir := t.TempDir()
+	for _, name := range []string{"first.iso", "second.iso"} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte("iso"), 0o600); err != nil {
+			t.Fatalf("unexpected error: %s", err)
+		}
+	}
+
+	for _, name := range []string{"first.iso", "second.iso"} {
+		state := basicStateBag(nil)
+		state.Put("driver", d)
+		state.Put("datastore", ds)
+		state.Put("iso_path", filepath.Join(dir, name))
+
+		step := &StepRemoteUpload{}
+		if action := step.Run(context.Background(), state); action != multistep.ActionContinue {
+			t.Fatalf("unexpected action uploading %s: %v, error: %v", name, action, state.Get("error"))
+		}
+		if !ds.DirExists(DefaultRemoteCachePath) {
+			t.Fatalf("expected the remote cache directory to exist after uploading %s", name)
+		}
+		if !ds.FileExists(DefaultRemoteCachePath + "/" + name) {
+			t.Fatalf("expected %s to exist in the remote cache", name)
+		}
 	}
 }
