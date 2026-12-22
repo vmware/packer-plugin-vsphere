@@ -79,6 +79,8 @@ type VirtualMachine interface {
 
 	RemoveNetworkAdapters() error
 	RemoveVTPM() error
+	RemoveVAppProperties(ids []string) error
+	RemoveVAppConfig() error
 	Reference() types.ManagedObjectReference
 }
 

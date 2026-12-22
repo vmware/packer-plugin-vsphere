@@ -8,7 +8,9 @@ import (
 	"context"
 	"fmt"
 	"sort"
+	"strings"
 
+	"github.com/vmware/govmomi/vim25/mo"
 	"github.com/vmware/govmomi/vim25/types"
 )
 
@@ -173,4 +175,58 @@ func newVAppConfigSpec(newProps map[string]string) *types.VmConfigSpec {
 		Property:                props,
 		OvfEnvironmentTransport: vAppGuestInfoTransports,
 	}
+}
+
+func removeVAppPropertiesSpec(vAppConfig *types.VmConfigInfo, ids []string) (*types.VmConfigSpec, error) {
+	keys := make(map[string]int32)
+	if vAppConfig != nil {
+		for _, p := range vAppConfig.Property {
+			keys[p.Id] = p.Key
+		}
+	}
+
+	var missing []string
+	var props []types.VAppPropertySpec
+	for _, id := range ids {
+		key, ok := keys[id]
+		if !ok {
+			missing = append(missing, id)
+			continue
+		}
+		props = append(props, types.VAppPropertySpec{
+			ArrayUpdateSpec: types.ArrayUpdateSpec{
+				Operation: types.ArrayUpdateOperationRemove,
+				RemoveKey: key,
+			},
+			Info: &types.VAppPropertyInfo{Key: key},
+		})
+	}
+	if len(missing) > 0 {
+		return nil, fmt.Errorf("vApp properties not found on the virtual machine: %s", strings.Join(missing, ", "))
+	}
+	return &types.VmConfigSpec{Property: props}, nil
+}
+
+func removeVAppConfigSpec() types.VirtualMachineConfigSpec {
+	return types.VirtualMachineConfigSpec{VAppConfigRemoved: types.NewBool(true)}
+}
+
+func (vm *VirtualMachineDriver) RemoveVAppProperties(ids []string) error {
+	var props mo.VirtualMachine
+	if err := vm.vm.Properties(vm.driver.Ctx, vm.vm.Reference(), []string{"config.vAppConfig"}, &props); err != nil {
+		return fmt.Errorf("error retrieving vApp configuration: %w", err)
+	}
+	var vAppConfig *types.VmConfigInfo
+	if props.Config != nil && props.Config.VAppConfig != nil {
+		vAppConfig = props.Config.VAppConfig.GetVmConfigInfo()
+	}
+	spec, err := removeVAppPropertiesSpec(vAppConfig, ids)
+	if err != nil {
+		return err
+	}
+	return vm.Reconfigure(types.VirtualMachineConfigSpec{VAppConfig: spec})
+}
+
+func (vm *VirtualMachineDriver) RemoveVAppConfig() error {
+	return vm.Reconfigure(removeVAppConfigSpec())
 }

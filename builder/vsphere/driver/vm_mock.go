@@ -88,6 +88,13 @@ type VirtualMachineMock struct {
 	RemoveVTPMCalled bool
 	RemoveVTPMErr    error
 
+	RemoveVAppPropertiesCalled bool
+	RemoveVAppPropertiesIDs    []string
+	RemoveVAppPropertiesErr    error
+
+	RemoveVAppConfigCalled bool
+	RemoveVAppConfigErr    error
+
 	CloneCalled    bool
 	CloneConfig    *CloneConfig
 	CloneError     error
@@ -349,6 +356,17 @@ func (vm *VirtualMachineMock) RemoveNetworkAdapters() error {
 func (vm *VirtualMachineMock) RemoveVTPM() error {
 	vm.RemoveVTPMCalled = true
 	return vm.RemoveVTPMErr
+}
+
+func (vm *VirtualMachineMock) RemoveVAppProperties(ids []string) error {
+	vm.RemoveVAppPropertiesCalled = true
+	vm.RemoveVAppPropertiesIDs = ids
+	return vm.RemoveVAppPropertiesErr
+}
+
+func (vm *VirtualMachineMock) RemoveVAppConfig() error {
+	vm.RemoveVAppConfigCalled = true
+	return vm.RemoveVAppConfigErr
 }
 
 func (vm *VirtualMachineMock) Datacenter() *object.Datacenter {
