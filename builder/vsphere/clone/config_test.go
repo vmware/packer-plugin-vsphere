@@ -664,3 +664,38 @@ func TestCloneConfig_OvfSourceAuthenticationValidation(t *testing.T) {
 		})
 	}
 }
+
+func TestCloneConfig_RemoveVApp(t *testing.T) {
+	tc := []struct {
+		name    string
+		extra   map[string]any
+		wantErr string
+	}{
+		{name: "remove_vapp_config without a vapp block", extra: map[string]any{"remove_vapp_config": true}},
+		{name: "remove_vapp_properties", extra: map[string]any{"remove_vapp_properties": []any{"user-data"}}},
+		{name: "empty remove_vapp_properties", extra: map[string]any{"remove_vapp_properties": []any{}}, wantErr: "'remove_vapp_properties' must not be empty"},
+		{
+			name:    "both options",
+			extra:   map[string]any{"remove_vapp_config": true, "remove_vapp_properties": []any{"user-data"}},
+			wantErr: "'remove_vapp_properties' cannot be used with 'remove_vapp_config'",
+		},
+	}
+	for _, c := range tc {
+		t.Run(c.name, func(t *testing.T) {
+			raw := minimalConfig()
+			for k, v := range c.extra {
+				raw[k] = v
+			}
+			_, err := new(Config).Prepare(raw)
+			if c.wantErr == "" {
+				if err != nil {
+					t.Fatalf("unexpected error: %s", err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), c.wantErr) {
+				t.Fatalf("got %v, want it to contain %q", err, c.wantErr)
+			}
+		})
+	}
+}

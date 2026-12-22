@@ -395,6 +395,39 @@ wget http://{{ .HTTPIP }}:{{ .HTTPPort }}/foo/bar/preseed.cfg
   ```
 
 
+<!-- Code generated from the comments of the RemoveVAppConfig struct in builder/vsphere/common/step_remove_vapp.go; DO NOT EDIT MANUALLY -->
+
+- `remove_vapp_properties` ([]string) - The vApp property IDs to remove from the virtual machine after the
+  build is complete, before any snapshot, template conversion, content
+  library import, or export. Other vApp properties and settings are kept.
+  The IDs can include properties from the source and `public-keys` written
+  for an ephemeral SSH key.
+  
+  HCL Example:
+  
+  ```hcl
+  remove_vapp_properties = ["user-data", "public-keys"]
+  ```
+  
+  JSON Example:
+  
+  ```json
+  "remove_vapp_properties": ["user-data", "public-keys"]
+  ```
+  
+  ~> **Note:** The build fails if a listed property is not on the virtual
+  machine.
+
+- `remove_vapp_config` (bool) - Remove the vApp configuration from the virtual machine after the build
+  is complete, before any snapshot, template conversion, content library
+  import, or export. This removes all vApp properties, product
+  information, IP allocation settings, and OVF environment transports, and
+  turns off vApp options. Cannot be combined with `remove_vapp_properties`.
+  Defaults to `false`.
+
+<!-- End of code generated from the comments of the RemoveVAppConfig struct in builder/vsphere/common/step_remove_vapp.go; -->
+
+
 ### ISO Configuration
 
 <!-- Code generated from the comments of the ISOConfig struct in multistep/commonsteps/iso_config.go; DO NOT EDIT MANUALLY -->

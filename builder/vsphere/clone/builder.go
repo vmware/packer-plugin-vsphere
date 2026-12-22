@@ -190,6 +190,9 @@ func (b *Builder) Run(ctx context.Context, ui packersdk.Ui, hook packersdk.Hook)
 		&common.StepRemoveVTPM{
 			Config: &b.config.RemoveVTPMConfig,
 		},
+		&common.StepRemoveVApp{
+			Config: &b.config.RemoveVAppConfig,
+		},
 		&common.StepCreateSnapshot{
 			CreateSnapshot: b.config.CreateSnapshot,
 			SnapshotName:   b.config.SnapshotName,

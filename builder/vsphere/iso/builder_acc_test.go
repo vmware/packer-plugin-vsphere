@@ -6,7 +6,10 @@ package iso
 
 import (
 	"context"
+	"encoding/base64"
+	"encoding/json"
 	"fmt"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -747,6 +750,152 @@ func checkMatrixF(name string, acc env.AccConfig, libraryName, itemName, exportD
 			names = append(names, e.Name())
 		}
 		return fmt.Errorf("expected export OVF at %s (dir contents: %v): %v", ovfPath, names, err)
+	}
+	return nil
+}
+
+// ---------------------------------------------------------------------------
+// Matrix G — vApp Property Removal
+// ---------------------------------------------------------------------------
+
+func vAppTestProperties() map[string]any {
+	return map[string]any{
+		"hostname":    "acc-test",
+		"user-data":   base64.StdEncoding.EncodeToString([]byte("#cloud-config\n")),
+		"public-keys": "",
+	}
+}
+
+func renderWithProvisioner(config map[string]any, inline []string) string {
+	template := map[string]any{
+		"builders":     []map[string]any{maps.Clone(config)},
+		"provisioners": []map[string]any{{"type": "shell", "inline": inline}},
+	}
+	template["builders"].([]map[string]any)[0]["type"] = "vsphere-iso"
+	j, _ := json.Marshal(template)
+	return string(j)
+}
+
+func TestAccISOBuilder_MatrixG(t *testing.T) {
+	acceptance.RequireAcceptance(t)
+	config := alpineExampleConfig()
+	alpineMatrixGuest(config)
+	config["vapp"] = map[string]any{"properties": vAppTestProperties()}
+	config["remove_vapp_properties"] = []string{"user-data"}
+	config["create_snapshot"] = true
+
+	vmName := config["vm_name"].(string)
+	testCase := &acctest.PluginTestCase{
+		Name: "vsphere-iso-matrix-g",
+		Template: renderWithProvisioner(config, []string{
+			`vmtoolsd --cmd 'info-get guestinfo.ovfEnv' | grep -q 'oe:key="user-data"'`,
+		}),
+		Teardown: func() error {
+			return teardownVM(vmName)
+		},
+		Check: func(buildCommand *exec.Cmd, logfile string) error {
+			if err := checkBuildSucceeded(buildCommand, logfile); err != nil {
+				return err
+			}
+			if err := checkMatrixG(vmName); err != nil {
+				return err
+			}
+			return acceptance.CheckLogOrder(logfile, "Removing vApp properties", "Creating snapshot")
+		},
+	}
+	acctest.TestPlugin(t, testCase)
+}
+
+func checkMatrixG(name string) error {
+	d, err := acceptance.TestConn()
+	if err != nil {
+		return fmt.Errorf("cannot connect %v", err)
+	}
+	vm, err := d.FindVM(name)
+	if err != nil {
+		return fmt.Errorf("cannot find VM: %v", err)
+	}
+	want := []string{"hostname", "public-keys"}
+	ids, err := acceptance.VAppPropertyIDs(d, vm.Reference())
+	if err != nil {
+		return err
+	}
+	return acceptance.CheckVAppPropertyIDs("virtual machine", ids, want)
+}
+
+// ---------------------------------------------------------------------------
+// Matrix H — vApp Configuration Removal with OVF Export and Content Library
+// ---------------------------------------------------------------------------
+
+func TestAccISOBuilder_MatrixH(t *testing.T) {
+	acceptance.RequireAcceptance(t)
+	acc := env.AccFromEnv()
+	config := alpineExampleConfig()
+	alpineMatrixGuest(config)
+	vmName := config["vm_name"].(string)
+	clItemName := vmName + "-ovf-template"
+	exportDir := filepath.Join(os.TempDir(), vmName+"-ovf-export")
+
+	config["vapp"] = map[string]any{"properties": vAppTestProperties()}
+	config["remove_vapp_config"] = true
+	config["content_library_destination"] = map[string]any{
+		"library": acc.ContentLibrary,
+		"name":    clItemName,
+		"ovf":     true,
+	}
+	config["export"] = map[string]any{
+		"force":            true,
+		"output_directory": exportDir,
+		"output_format":    "ovf",
+	}
+
+	testCase := &acctest.PluginTestCase{
+		Name:     "vsphere-iso-matrix-h",
+		Template: acceptance.RenderConfig("vsphere-iso", config),
+		Teardown: func() error {
+			_ = os.RemoveAll(exportDir)
+			_ = teardownVM(vmName)
+			return teardownContentLibraryItem(acc.ContentLibrary, clItemName)
+		},
+		Check: func(buildCommand *exec.Cmd, logfile string) error {
+			if err := checkBuildSucceeded(buildCommand, logfile); err != nil {
+				return err
+			}
+			return checkMatrixH(vmName, acc.ContentLibrary, clItemName, exportDir)
+		},
+	}
+	acctest.TestPlugin(t, testCase)
+}
+
+func checkMatrixH(vmName, libraryName, itemName, exportDir string) error {
+	d, err := acceptance.TestConn()
+	if err != nil {
+		return fmt.Errorf("cannot connect %v", err)
+	}
+	vm, err := d.FindVM(vmName)
+	if err != nil {
+		return fmt.Errorf("cannot find VM: %v", err)
+	}
+	ids, err := acceptance.VAppPropertyIDs(d, vm.Reference())
+	if err != nil {
+		return err
+	}
+	if err := acceptance.CheckVAppPropertyIDs("virtual machine", ids, nil); err != nil {
+		return err
+	}
+
+	if _, err := d.ResolveContentLibraryItem(libraryName, itemName); err != nil {
+		return fmt.Errorf("expected content library OVF item: %v", err)
+	}
+
+	descriptor, err := os.ReadFile(filepath.Join(exportDir, vmName+".ovf"))
+	if err != nil {
+		return fmt.Errorf("cannot read exported OVF descriptor: %v", err)
+	}
+	for _, section := range []string{"ProductSection", "ovf:Property", "user-data"} {
+		if strings.Contains(string(descriptor), section) {
+			return fmt.Errorf("exported OVF descriptor contains %q", section)
+		}
 	}
 	return nil
 }

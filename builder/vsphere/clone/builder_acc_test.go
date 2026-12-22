@@ -7,6 +7,7 @@ package clone
 import (
 	"archive/tar"
 	"cmp"
+	"context"
 	"crypto/tls"
 	"fmt"
 	"io"
@@ -917,6 +918,163 @@ func TestAccCloneBuilder_MatrixKCountMismatch(t *testing.T) {
 				return fmt.Errorf("a virtual machine was created despite the count mismatch")
 			}
 			return nil
+		},
+	}
+	acctest.TestPlugin(t, testCase)
+}
+
+// ---------------------------------------------------------------------------
+// Matrix L — vApp Property Removal
+// ---------------------------------------------------------------------------
+
+var vAppSourceProperties = []string{"build-prop", "keep-prop", "source-prop"}
+
+func createVAppSource(t *testing.T, acc env.AccConfig, name string) {
+	t.Helper()
+	d, err := acceptance.TestConn()
+	if err != nil {
+		t.Fatalf("cannot connect: %v", err)
+	}
+	template, err := d.FindVM(acc.Template)
+	if err != nil {
+		t.Fatalf("cannot find template %s: %v", acc.Template, err)
+	}
+	vm, err := template.Clone(context.Background(), &driver.CloneConfig{
+		Name:         name,
+		Folder:       acc.Folder,
+		Cluster:      acc.Cluster,
+		Host:         acc.Host,
+		ResourcePool: acc.ResourcePool,
+		Datastore:    acc.Datastore,
+	})
+	if err != nil {
+		t.Fatalf("cannot create vApp source: %v", err)
+	}
+	var props []types.VAppPropertySpec
+	for i, id := range vAppSourceProperties {
+		props = append(props, types.VAppPropertySpec{
+			ArrayUpdateSpec: types.ArrayUpdateSpec{Operation: types.ArrayUpdateOperationAdd},
+			Info: &types.VAppPropertyInfo{
+				Key:              int32(1000 + i),
+				Id:               id,
+				Type:             "string",
+				Value:            "source",
+				UserConfigurable: types.NewBool(true),
+			},
+		})
+	}
+	err = vm.(*driver.VirtualMachineDriver).Reconfigure(types.VirtualMachineConfigSpec{VAppConfig: &types.VmConfigSpec{
+		OvfEnvironmentTransport: []string{"com.vmware.guestInfo"},
+		Property:                props,
+	}})
+	if err != nil {
+		_ = teardownVM(name)
+		t.Fatalf("cannot add vApp properties to the source: %v", err)
+	}
+}
+
+func checkVAppSourceUnchanged(d driver.Driver, name string) error {
+	src, err := d.FindVM(name)
+	if err != nil {
+		return fmt.Errorf("cannot find vApp source: %v", err)
+	}
+	ids, err := acceptance.VAppPropertyIDs(d, src.Reference())
+	if err != nil {
+		return err
+	}
+	return acceptance.CheckVAppPropertyIDs("source", ids, vAppSourceProperties)
+}
+
+func TestAccCloneBuilder_MatrixL(t *testing.T) {
+	acceptance.RequireAcceptance(t)
+	acc := env.AccFromEnv()
+	config := cloneExampleConfig()
+	vmName := config["vm_name"].(string)
+	srcName := vmName + "-src"
+	createVAppSource(t, acc, srcName)
+
+	config["template"] = srcName
+	config["vapp"] = map[string]any{"properties": map[string]any{"build-prop": "build"}}
+	config["remove_vapp_properties"] = []string{"source-prop", "build-prop"}
+
+	testCase := &acctest.PluginTestCase{
+		Name:     "vsphere-clone-matrix-l",
+		Template: acceptance.RenderConfig("vsphere-clone", config),
+		Teardown: func() error {
+			_ = teardownVM(vmName)
+			return teardownVM(srcName)
+		},
+		Check: func(buildCommand *exec.Cmd, logfile string) error {
+			if err := checkBuildSucceeded(buildCommand, logfile); err != nil {
+				return err
+			}
+			d, vm, _, _, err := findVM(vmName)
+			if err != nil {
+				return err
+			}
+			ids, err := acceptance.VAppPropertyIDs(d, vm.Reference())
+			if err != nil {
+				return err
+			}
+			if err := acceptance.CheckVAppPropertyIDs("clone", ids, []string{"keep-prop"}); err != nil {
+				return err
+			}
+			return checkVAppSourceUnchanged(d, srcName)
+		},
+	}
+	acctest.TestPlugin(t, testCase)
+}
+
+// ---------------------------------------------------------------------------
+// Matrix M — vApp Configuration Removal with Snapshot and Template Conversion
+// ---------------------------------------------------------------------------
+
+func TestAccCloneBuilder_MatrixM(t *testing.T) {
+	acceptance.RequireAcceptance(t)
+	acc := env.AccFromEnv()
+	config := cloneExampleConfig()
+	vmName := config["vm_name"].(string)
+	srcName := vmName + "-src"
+	createVAppSource(t, acc, srcName)
+
+	config["template"] = srcName
+	config["remove_vapp_config"] = true
+	config["create_snapshot"] = true
+	config["convert_to_template"] = true
+
+	testCase := &acctest.PluginTestCase{
+		Name:     "vsphere-clone-matrix-m",
+		Template: acceptance.RenderConfig("vsphere-clone", config),
+		Teardown: func() error {
+			_ = teardownVM(vmName)
+			return teardownVM(srcName)
+		},
+		Check: func(buildCommand *exec.Cmd, logfile string) error {
+			if err := checkBuildSucceeded(buildCommand, logfile); err != nil {
+				return err
+			}
+			if err := acceptance.CheckVMIsTemplate(vmName); err != nil {
+				return err
+			}
+			d, err := acceptance.TestConn()
+			if err != nil {
+				return fmt.Errorf("cannot connect %v", err)
+			}
+			vm, err := d.FindVM(vmName)
+			if err != nil {
+				return fmt.Errorf("cannot find template: %v", err)
+			}
+			ids, err := acceptance.VAppPropertyIDs(d, vm.Reference())
+			if err != nil {
+				return err
+			}
+			if err := acceptance.CheckVAppPropertyIDs("template", ids, nil); err != nil {
+				return err
+			}
+			if err := acceptance.CheckLogOrder(logfile, "Removing vApp configuration", "Creating snapshot"); err != nil {
+				return err
+			}
+			return checkVAppSourceUnchanged(d, srcName)
 		},
 	}
 	acctest.TestPlugin(t, testCase)

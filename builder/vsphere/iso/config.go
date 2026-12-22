@@ -35,6 +35,7 @@ type Config struct {
 	common.ReattachCDRomConfig        `mapstructure:",squash"`
 	common.RemoveNetworkAdapterConfig `mapstructure:",squash"`
 	common.RemoveVTPMConfig           `mapstructure:",squash"`
+	common.RemoveVAppConfig           `mapstructure:",squash"`
 	common.FloppyConfig               `mapstructure:",squash"`
 	common.RunConfig                  `mapstructure:",squash"`
 	common.BootConfig                 `mapstructure:",squash"`
@@ -150,6 +151,7 @@ func (c *Config) Prepare(raws ...any) ([]string, error) {
 	exportOVF := c.Export != nil
 	contentLibraryOVF := c.ContentLibraryDestinationConfig != nil && c.ContentLibraryDestinationConfig.Ovf
 	warnings = append(warnings, c.RemoveVTPMConfig.Prepare(c.VTPMEnabled, exportOVF, contentLibraryOVF)...)
+	errs = packersdk.MultiErrorAppend(errs, c.RemoveVAppConfig.Prepare()...)
 
 	if len(errs.Errors) > 0 {
 		return warnings, errs
