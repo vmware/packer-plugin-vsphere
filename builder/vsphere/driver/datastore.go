@@ -21,6 +21,7 @@ import (
 type Datastore interface {
 	Info(params ...string) (*mo.Datastore, error)
 	FileExists(path string) bool
+	Stat(path string) error
 	DirExists(path string) bool
 	Name() string
 	ResolvePath(path string) string
@@ -30,9 +31,34 @@ type Datastore interface {
 	Reference() types.ManagedObjectReference
 }
 
+// ErrDatastoreFileNotFound is returned by Datastore.Stat when the file or its
+// directory does not exist.
+var ErrDatastoreFileNotFound = errors.New("file not found on datastore")
+
 type DatastoreDriver struct {
 	ds     *object.Datastore
 	driver *VCenterDriver
+}
+
+// newDatastoreFromRef sets the inventory and datacenter paths, without which
+// file operations build "[] path" datastore paths that vSphere rejects.
+func (d *VCenterDriver) newDatastoreFromRef(ref types.ManagedObjectReference) (*DatastoreDriver, error) {
+	dsDriver := &DatastoreDriver{
+		ds:     object.NewDatastore(d.Client.Client, ref),
+		driver: d,
+	}
+	info, err := dsDriver.Info("name")
+	if err != nil {
+		return dsDriver, fmt.Errorf("error getting datastore info: %w", err)
+	}
+	if info.Name == "" {
+		return dsDriver, errors.New("datastore has empty name")
+	}
+	dsDriver.ds.InventoryPath = info.Name
+	if d.Datacenter != nil {
+		dsDriver.ds.DatacenterPath = d.Datacenter.InventoryPath
+	}
+	return dsDriver, nil
 }
 
 // NewDatastore creates a new Datastore object.
@@ -116,16 +142,30 @@ func (ds *DatastoreDriver) Info(params ...string) (*mo.Datastore, error) {
 	return &info, nil
 }
 
-func (ds *DatastoreDriver) DirExists(filepath string) bool {
-	_, err := ds.ds.Stat(ds.driver.Ctx, filepath)
-	var notFoundError *object.DatastoreNoSuchDirectoryError
-	return !errors.As(err, &notFoundError)
+// DirExists checks if a directory exists in a datastore. Errors other than not
+// found return true so callers do not try to create an existing directory.
+func (ds *DatastoreDriver) DirExists(dirPath string) bool {
+	err := ds.Stat(dirPath)
+	return !errors.Is(err, ErrDatastoreFileNotFound)
 }
 
 // FileExists checks if a file exists in a datastore.
 func (ds *DatastoreDriver) FileExists(path string) bool {
+	return ds.Stat(path) == nil
+}
+
+// Stat checks if a file exists in a datastore.
+func (ds *DatastoreDriver) Stat(path string) error {
 	_, err := ds.ds.Stat(ds.driver.Ctx, path)
-	return err == nil
+	if err == nil {
+		return nil
+	}
+	_, noFile := errors.AsType[object.DatastoreNoSuchFileError](err)
+	_, noDir := errors.AsType[object.DatastoreNoSuchDirectoryError](err)
+	if noFile || noDir {
+		return fmt.Errorf("%w: %w", ErrDatastoreFileNotFound, err)
+	}
+	return err
 }
 
 // Name retrieves the name of a datastore.
@@ -228,6 +268,11 @@ func RemoveDatastorePrefix(path string) string {
 
 type DatastoreIsoPath struct {
 	path string
+}
+
+// NewDatastoreIsoPath returns a DatastoreIsoPath for the given path.
+func NewDatastoreIsoPath(path string) *DatastoreIsoPath {
+	return &DatastoreIsoPath{path: path}
 }
 
 // Validate checks if the path matches the expected datastore ISO path format.

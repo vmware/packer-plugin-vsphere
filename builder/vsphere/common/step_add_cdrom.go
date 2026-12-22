@@ -53,6 +53,13 @@ type CDRomConfig struct {
 	// -> **Note:** All files in a content library have an associated item name.
 	// To determine the file name, view the datastore backing the content
 	// library or use the `govc` vSphere CLI.
+	//
+	// -> **Note:** The build checks that each ISO file exists before it
+	// creates the virtual machine and stops with an error that lists any
+	// missing files. Paths with an empty datastore name, such as
+	// `[] /vmimages/tools-isoimages/windows.iso`, are not checked. When using
+	// a datastore cluster, specify the name of the datastore in the cluster
+	// that contains the ISO file, not the name of the datastore cluster.
 	ISOPaths []string `mapstructure:"iso_paths"`
 }
 
