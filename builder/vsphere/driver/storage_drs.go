@@ -148,19 +148,15 @@ func resourcePoolFromDatastores(d *VCenterDriver, datastores []Datastore) *types
 }
 
 func (d *VCenterDriver) resolveDatastoreRef(ref types.ManagedObjectReference) (Datastore, error) {
-	datastoreObj := object.NewDatastore(d.Client.Client, ref)
-	dsDriver := &DatastoreDriver{
-		ds:     datastoreObj,
-		driver: d,
-	}
-	info, err := dsDriver.Info("name")
+	dsDriver, err := d.newDatastoreFromRef(ref)
 	if err != nil {
 		return dsDriver, nil
 	}
+	name := dsDriver.Name()
 
-	ds, err := d.Finder.Datastore(d.Ctx, info.Name)
+	ds, err := d.Finder.Datastore(d.Ctx, name)
 	if err != nil {
-		log.Printf("[WARN] Failed to find datastore '%s': %s. Using direct reference.", info.Name, err)
+		log.Printf("[WARN] Failed to find datastore '%s': %s. Using direct reference.", name, err)
 		return dsDriver, nil
 	}
 

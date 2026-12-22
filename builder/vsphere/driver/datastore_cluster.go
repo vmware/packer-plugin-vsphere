@@ -53,17 +53,9 @@ func (dsc *DatastoreClusterDriver) ListDatastores() ([]Datastore, error) {
 		ds, err := dsc.driver.Finder.Datastore(dsc.driver.Ctx, dsRef.Reference().Value)
 		if err != nil {
 			// If finder fails, create from reference and fetch properties.
-			datastoreObj := object.NewDatastore(dsc.driver.Client.Client, dsRef.Reference())
-			dsDriver := &DatastoreDriver{
-				ds:     datastoreObj,
-				driver: dsc.driver,
-			}
-			info, err := dsDriver.Info("name")
+			dsDriver, err := dsc.driver.newDatastoreFromRef(dsRef.Reference())
 			if err != nil {
-				return nil, fmt.Errorf("error getting datastore info: %s", err)
-			}
-			if info.Name == "" {
-				return nil, fmt.Errorf("datastore has empty name")
+				return nil, err
 			}
 			result = append(result, dsDriver)
 		} else {

@@ -193,6 +193,14 @@ func (r *RestClient) Login(ctx context.Context) error {
 	return r.client.Login(ctx, r.credentials)
 }
 
+// ensureLogin logs in only when the client has no valid session.
+func (r *RestClient) ensureLogin(ctx context.Context) error {
+	if s, err := r.client.Session(ctx); err == nil && s != nil {
+		return nil
+	}
+	return r.Login(ctx)
+}
+
 func (r *RestClient) Logout(ctx context.Context) error {
 	return r.client.Logout(ctx)
 }

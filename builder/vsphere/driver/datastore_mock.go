@@ -11,6 +11,9 @@ import (
 
 type DatastoreMock struct {
 	DeleteErr           error
+	StatErr             error
+	StatErrByPath       map[string]error
+	StatPaths           []string
 	UploadFileErr       error
 	NameReturn          string
 	ResolvePathReturn   string
@@ -36,6 +39,14 @@ func (ds *DatastoreMock) Info(params ...string) (*mo.Datastore, error) {
 func (ds *DatastoreMock) FileExists(path string) bool {
 	ds.FileExistsCalled = true
 	return ds.FileExistsReturn
+}
+
+func (ds *DatastoreMock) Stat(path string) error {
+	ds.StatPaths = append(ds.StatPaths, path)
+	if err, ok := ds.StatErrByPath[path]; ok {
+		return err
+	}
+	return ds.StatErr
 }
 
 func (ds *DatastoreMock) DirExists(path string) bool {

@@ -58,6 +58,9 @@ func (b *Builder) Run(ctx context.Context, ui packersdk.Ui, hook packersdk.Hook)
 			Cluster:          b.config.Cluster,
 			DiskCount:        len(b.config.StorageConfig.Storage),
 		},
+		&common.StepValidateISOPaths{
+			ISOPaths: b.config.ISOPaths,
+		},
 		&common.StepDownload{
 			DownloadStep: &commonsteps.StepDownload{
 				Checksum:    b.config.ISOChecksum,
