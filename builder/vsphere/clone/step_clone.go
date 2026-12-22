@@ -3,7 +3,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
 //go:generate packer-sdc struct-markdown
-//go:generate packer-sdc mapstructure-to-hcl2 -type CloneConfig
+//go:generate packer-sdc mapstructure-to-hcl2 -type CloneConfig,NetworkAdapterConfig
 
 package clone
 
@@ -11,6 +11,7 @@ import (
 	"context"
 	"fmt"
 	"log"
+	"net"
 	"net/url"
 	"os"
 	"path"
@@ -140,6 +141,87 @@ type ContentLibrarySourceConfig struct {
 	Name string `mapstructure:"name"`
 }
 
+// Configures each network adapter of the source when the virtual machine is
+// cloned or deployed. Define one `network_adapters` block per source network
+// adapter. Block 0 configures the adapter at `ip_wait_adapter_index` 0, block
+// 1 the adapter at index 1, and so on. Every argument is optional; an omitted
+// argument, or an empty block, keeps the value from the source.
+//
+// HCL Example:
+//
+// ```hcl
+//
+//	network_adapters {
+//	  network      = "VM Network"
+//	  network_card = "vmxnet3"
+//	}
+//	network_adapters {
+//	  network = "blue-network"
+//	}
+//	network_adapters {
+//	  mac_address = "00:50:56:ab:cd:ef"
+//	  passthrough = false
+//	}
+//
+// ```
+//
+// JSON Example:
+//
+// ```json
+//
+//	"network_adapters": [
+//	  {
+//	    "network": "VM Network",
+//	    "network_card": "vmxnet3"
+//	  },
+//	  {
+//	    "network": "blue-network"
+//	  },
+//	  {
+//	    "mac_address": "00:50:56:ab:cd:ef",
+//	    "passthrough": false
+//	  }
+//	],
+//
+// ```
+//
+// ~> **Note:** The number of blocks must equal the number of network adapters
+// on the source. For `template`, the build fails before the clone when the
+// counts differ. For `ovf_source`, it fails before the import; for a
+// `content_library_source`, it fails after the deploy, and the virtual machine
+// is destroyed.
+//
+// -> **Note:** `network_adapters` cannot be combined with `network` or
+// `mac_address`.
+//
+// -> **Note:** Changing `network_card` replaces the adapters. They are
+// recreated in index order, so `ip_wait_adapter_index` and
+// `customize.network_interface` still refer to the same positions. The PCI
+// slot of each adapter is kept.
+type NetworkAdapterConfig struct {
+	// The network to connect this adapter to. Uses the same forms as
+	// `network`, such as a name, an inventory path, or a managed object ID.
+	// When more than one network has the same name, `host` is used to choose
+	// between them.
+	//
+	// Omit to keep the network of the source adapter for a template-backed
+	// source. For an OVF-backed source, every OVF network is mapped to the
+	// first `network` set in a block, and an adapter whose block omits
+	// `network` stays on that network. An OVF-backed source that defines
+	// networks requires `network` in at least one block.
+	Network string `mapstructure:"network"`
+	// The network card type for this adapter. For example `vmxnet3`. Omit to
+	// keep the type of the source adapter.
+	NetworkCard string `mapstructure:"network_card"`
+	// A manual MAC address for this adapter. For example `00:50:56:00:00:00`.
+	// Does not require `network` in the same block. Omit to keep the address
+	// produced by the clone or deploy.
+	MacAddress string `mapstructure:"mac_address"`
+	// Enable (`true`) or disable (`false`) DirectPath I/O passthrough for this
+	// adapter. Omit to keep the value of the source adapter.
+	Passthrough *bool `mapstructure:"passthrough"`
+}
+
 type CloneConfig struct {
 	// The name of the source virtual machine template to clone.
 	Template string `mapstructure:"template"`
@@ -197,6 +279,13 @@ type CloneConfig struct {
 	// -> **Note:** For `ovf_source` and `content_library_source` OVF templates,
 	// `mac_address` can be set without `network`.
 	MacAddress string `mapstructure:"mac_address"`
+	// Configures each network adapter of the source, in
+	// `ip_wait_adapter_index` order. Cannot be combined with `network` or
+	// `mac_address`. Refer to the
+	// [network adapter configuration](#network-adapter-configuration) section.
+	//
+	// -> **Note:** Refer to the [Source Compatibility](#source-compatibility) section.
+	NetworkAdapters []NetworkAdapterConfig `mapstructure:"network_adapters"`
 	// The annotations for the virtual machine.
 	Notes string `mapstructure:"notes"`
 	// Destroy the virtual machine after the build is complete.
@@ -266,7 +355,9 @@ func (c *CloneConfig) Prepare() []error {
 		errs = append(errs, fmt.Errorf("'linked_clone' and 'disk_size' cannot be used together"))
 	}
 
-	if c.MacAddress != "" && c.Network == "" && c.OvfSource == nil && c.ContentLibrarySource == nil {
+	errs = append(errs, c.prepareNetworkAdapters()...)
+
+	if len(c.NetworkAdapters) == 0 && c.MacAddress != "" && c.Network == "" && c.OvfSource == nil && c.ContentLibrarySource == nil {
 		errs = append(errs, fmt.Errorf("'network' is required when 'mac_address' is specified"))
 	}
 
@@ -275,6 +366,53 @@ func (c *CloneConfig) Prepare() []error {
 	}
 
 	return errs
+}
+
+func (c *CloneConfig) prepareNetworkAdapters() []error {
+	if len(c.NetworkAdapters) == 0 {
+		return nil
+	}
+
+	var errs []error
+	if c.Network != "" {
+		errs = append(errs, fmt.Errorf("'network_adapters' cannot be used with 'network'; set 'network' in each 'network_adapters' block instead"))
+	}
+	if c.MacAddress != "" {
+		errs = append(errs, fmt.Errorf("'network_adapters' cannot be used with 'mac_address'; set 'mac_address' in a 'network_adapters' block instead"))
+	}
+	for i := range c.NetworkAdapters {
+		adapter := &c.NetworkAdapters[i]
+		if adapter.NetworkCard != "" {
+			if err := driver.ValidateEthernetCardType(adapter.NetworkCard); err != nil {
+				errs = append(errs, fmt.Errorf("network_adapters[%d]: %w", i, err))
+			}
+		}
+		if adapter.MacAddress != "" {
+			mac, err := net.ParseMAC(adapter.MacAddress)
+			if err != nil || len(mac) != 6 {
+				errs = append(errs, fmt.Errorf("network_adapters[%d]: invalid 'mac_address' %q; use six colon-separated hexadecimal octets, for example 00:50:56:00:00:00", i, adapter.MacAddress))
+				continue
+			}
+			adapter.MacAddress = strings.ToLower(adapter.MacAddress)
+		}
+	}
+	return errs
+}
+
+func (c *CloneConfig) driverNetworkAdapters() []driver.AdapterConfig {
+	if len(c.NetworkAdapters) == 0 {
+		return nil
+	}
+	adapters := make([]driver.AdapterConfig, len(c.NetworkAdapters))
+	for i, a := range c.NetworkAdapters {
+		adapters[i] = driver.AdapterConfig{
+			Network:     a.Network,
+			NetworkCard: a.NetworkCard,
+			MacAddress:  strings.ToLower(a.MacAddress),
+			Passthrough: a.Passthrough,
+		}
+	}
+	return adapters
 }
 
 func (c *CloneConfig) prepareContentLibrarySource() []error {
@@ -492,6 +630,7 @@ func (s *StepCloneVM) cloneFromTemplate(ctx context.Context, state multistep.Sta
 		LinkedClone:     s.Config.LinkedClone,
 		Network:         s.Config.Network,
 		MacAddress:      strings.ToLower(s.Config.MacAddress),
+		NetworkAdapters: s.Config.driverNetworkAdapters(),
 		Annotation:      s.Config.Notes,
 		VAppProperties:  s.Config.VAppConfig.Properties,
 		PrimaryDiskSize: s.Config.DiskSize,
@@ -589,6 +728,7 @@ func (s *StepCloneVM) deployFromContentLibrary(ctx context.Context, state multis
 		Datastore:        datastoreName,
 		Network:          s.Config.Network,
 		MacAddress:       strings.ToLower(s.Config.MacAddress),
+		NetworkAdapters:  s.Config.driverNetworkAdapters(),
 		Annotation:       s.Config.Notes,
 		VAppProperties:   s.Config.VAppConfig.Properties,
 		DeploymentOption: s.Config.VAppConfig.DeploymentOption,
@@ -601,6 +741,9 @@ func (s *StepCloneVM) deployFromContentLibrary(ctx context.Context, state multis
 	}
 
 	vm, err := d.DeployContentLibraryItem(ctx, deployConfig, ui)
+	if err != nil && vm != nil {
+		state.Put("vm", vm)
+	}
 	if err != nil {
 		state.Put("error", fmt.Errorf("content library deployment failed for '%s/%s': %s",
 			source.Library, source.Name, err))
@@ -701,6 +844,7 @@ func (s *StepCloneVM) deployFromOvf(ctx context.Context, state multistep.StateBa
 		Datastore:        datastoreName,
 		Network:          s.Config.Network,
 		MacAddress:       strings.ToLower(s.Config.MacAddress),
+		NetworkAdapters:  s.Config.driverNetworkAdapters(),
 		Annotation:       s.Config.Notes,
 		VAppProperties:   s.Config.VAppConfig.Properties,
 		DeploymentOption: s.Config.VAppConfig.DeploymentOption,
@@ -715,6 +859,9 @@ func (s *StepCloneVM) deployFromOvf(ctx context.Context, state multistep.StateBa
 	}
 
 	vm, err := d.DeployOvf(ctx, ovfConfig, ui)
+	if err != nil && vm != nil {
+		state.Put("vm", vm)
+	}
 	if err != nil {
 		state.Put("error", s.wrapStepError("OVF deployment failed", err, sourceLabel))
 		return multistep.ActionHalt

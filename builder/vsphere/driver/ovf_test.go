@@ -1492,14 +1492,14 @@ func TestApplyOvfPostImportConfig(t *testing.T) {
 	d := &VCenterDriver{}
 	vm := &VirtualMachineMock{}
 
-	if err := d.applyOvfPostImportConfig(vm, &OvfDeployConfig{}); err != nil {
+	if err := d.applyOvfPostImportConfig(context.Background(), vm, &OvfDeployConfig{}); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if vm.ReconfigureCalled {
 		t.Fatal("expected no reconfigure when annotation and MAC are unset")
 	}
 
-	if err := d.applyOvfPostImportConfig(vm, &OvfDeployConfig{Annotation: "test notes"}); err != nil {
+	if err := d.applyOvfPostImportConfig(context.Background(), vm, &OvfDeployConfig{Annotation: "test notes"}); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if !vm.ReconfigureCalled {
@@ -1571,7 +1571,7 @@ func TestBuildOvfNetworkMappings(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			mappings, err := driver.buildOvfNetworkMappings(tt.ovfNetworks, tt.network)
+			mappings, err := driver.buildOvfNetworkMappings(tt.ovfNetworks, tt.network, false)
 			if tt.expectError {
 				if err == nil {
 					t.Fatal("expected error but got none")

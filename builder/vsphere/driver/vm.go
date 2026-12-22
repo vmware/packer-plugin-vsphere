@@ -97,6 +97,7 @@ type CloneConfig struct {
 	LinkedClone     bool
 	Network         string
 	MacAddress      string
+	NetworkAdapters []AdapterConfig
 	Annotation      string
 	VAppProperties  map[string]string
 	PrimaryDiskSize int64
@@ -464,7 +465,13 @@ func (vm *VirtualMachineDriver) Clone(ctx context.Context, config *CloneConfig) 
 	}
 	configSpec.DeviceChange = append(configSpec.DeviceChange, storageConfigSpec...)
 
-	if config.Network != "" {
+	if len(config.NetworkAdapters) > 0 {
+		changes, err := adapterDeviceChanges(devices, config.NetworkAdapters, vm.driver.networkBackingResolver(ctx, config.Host))
+		if err != nil {
+			return nil, err
+		}
+		configSpec.DeviceChange = append(configSpec.DeviceChange, changes...)
+	} else if config.Network != "" {
 		network, err := vm.driver.FindNetwork(config.Network)
 		if err != nil {
 			return nil, fmt.Errorf("error finding network: %s", err)

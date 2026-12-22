@@ -18,6 +18,7 @@ type FlatCloneConfig struct {
 	LinkedClone          *bool                           `mapstructure:"linked_clone" cty:"linked_clone" hcl:"linked_clone"`
 	Network              *string                         `mapstructure:"network" cty:"network" hcl:"network"`
 	MacAddress           *string                         `mapstructure:"mac_address" cty:"mac_address" hcl:"mac_address"`
+	NetworkAdapters      []FlatNetworkAdapterConfig      `mapstructure:"network_adapters" cty:"network_adapters" hcl:"network_adapters"`
 	Notes                *string                         `mapstructure:"notes" cty:"notes" hcl:"notes"`
 	Destroy              *bool                           `mapstructure:"destroy" cty:"destroy" hcl:"destroy"`
 	VAppConfig           *common.FlatVAppConfig          `mapstructure:"vapp" cty:"vapp" hcl:"vapp"`
@@ -44,11 +45,41 @@ func (*FlatCloneConfig) HCL2Spec() map[string]hcldec.Spec {
 		"linked_clone":           &hcldec.AttrSpec{Name: "linked_clone", Type: cty.Bool, Required: false},
 		"network":                &hcldec.AttrSpec{Name: "network", Type: cty.String, Required: false},
 		"mac_address":            &hcldec.AttrSpec{Name: "mac_address", Type: cty.String, Required: false},
+		"network_adapters":       &hcldec.BlockListSpec{TypeName: "network_adapters", Nested: hcldec.ObjectSpec((*FlatNetworkAdapterConfig)(nil).HCL2Spec())},
 		"notes":                  &hcldec.AttrSpec{Name: "notes", Type: cty.String, Required: false},
 		"destroy":                &hcldec.AttrSpec{Name: "destroy", Type: cty.Bool, Required: false},
 		"vapp":                   &hcldec.BlockSpec{TypeName: "vapp", Nested: hcldec.ObjectSpec((*common.FlatVAppConfig)(nil).HCL2Spec())},
 		"disk_controller_type":   &hcldec.AttrSpec{Name: "disk_controller_type", Type: cty.List(cty.String), Required: false},
 		"storage":                &hcldec.BlockListSpec{TypeName: "storage", Nested: hcldec.ObjectSpec((*common.FlatDiskConfig)(nil).HCL2Spec())},
+	}
+	return s
+}
+
+// FlatNetworkAdapterConfig is an auto-generated flat version of NetworkAdapterConfig.
+// Where the contents of a field with a `mapstructure:,squash` tag are bubbled up.
+type FlatNetworkAdapterConfig struct {
+	Network     *string `mapstructure:"network" cty:"network" hcl:"network"`
+	NetworkCard *string `mapstructure:"network_card" cty:"network_card" hcl:"network_card"`
+	MacAddress  *string `mapstructure:"mac_address" cty:"mac_address" hcl:"mac_address"`
+	Passthrough *bool   `mapstructure:"passthrough" cty:"passthrough" hcl:"passthrough"`
+}
+
+// FlatMapstructure returns a new FlatNetworkAdapterConfig.
+// FlatNetworkAdapterConfig is an auto-generated flat version of NetworkAdapterConfig.
+// Where the contents a fields with a `mapstructure:,squash` tag are bubbled up.
+func (*NetworkAdapterConfig) FlatMapstructure() interface{ HCL2Spec() map[string]hcldec.Spec } {
+	return new(FlatNetworkAdapterConfig)
+}
+
+// HCL2Spec returns the hcl spec of a NetworkAdapterConfig.
+// This spec is used by HCL to read the fields of NetworkAdapterConfig.
+// The decoded values from this spec will then be applied to a FlatNetworkAdapterConfig.
+func (*FlatNetworkAdapterConfig) HCL2Spec() map[string]hcldec.Spec {
+	s := map[string]hcldec.Spec{
+		"network":      &hcldec.AttrSpec{Name: "network", Type: cty.String, Required: false},
+		"network_card": &hcldec.AttrSpec{Name: "network_card", Type: cty.String, Required: false},
+		"mac_address":  &hcldec.AttrSpec{Name: "mac_address", Type: cty.String, Required: false},
+		"passthrough":  &hcldec.AttrSpec{Name: "passthrough", Type: cty.Bool, Required: false},
 	}
 	return s
 }

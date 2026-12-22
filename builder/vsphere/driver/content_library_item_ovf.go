@@ -25,7 +25,11 @@ func (d *VCenterDriver) deployOvfLibraryItem(ctx context.Context, item *library.
 		return nil, err
 	}
 
-	networkMappings, err := d.buildContentLibraryOvfNetworkMappings(config.Network, filter)
+	mappingNetwork := config.Network
+	if len(config.NetworkAdapters) > 0 {
+		mappingNetwork = FirstAdapterNetwork(config.NetworkAdapters)
+	}
+	networkMappings, err := d.buildContentLibraryOvfNetworkMappings(mappingNetwork, filter, len(config.NetworkAdapters) > 0)
 	if err != nil {
 		return nil, err
 	}
@@ -74,21 +78,21 @@ func (d *VCenterDriver) deployOvfLibraryItem(ctx context.Context, item *library.
 	}
 
 	vm := d.NewVM(ref)
-	if err := d.applyContentLibraryOvfPostDeploy(vm, config); err != nil {
-		return nil, fmt.Errorf("failed to apply post-deploy virtual machine configuration: %s", err)
+	if err := d.applyContentLibraryOvfPostDeploy(ctx, vm, config); err != nil {
+		return vm, fmt.Errorf("failed to apply post-deploy virtual machine configuration: %s", err)
 	}
 
 	log.Printf("[INFO] Successfully deployed virtual machine from content library item OVF template '%s'", item.Name)
 	return vm, nil
 }
 
-func (d *VCenterDriver) buildContentLibraryOvfNetworkMappings(vsphereNetworkName string, filter vcenter.FilterResponse) ([]vcenter.NetworkMapping, error) {
+func (d *VCenterDriver) buildContentLibraryOvfNetworkMappings(vsphereNetworkName string, filter vcenter.FilterResponse, adapters bool) ([]vcenter.NetworkMapping, error) {
 	if len(filter.Networks) == 0 {
 		return nil, nil
 	}
 
 	if vsphereNetworkName == "" {
-		return nil, fmt.Errorf("OVF requires network mapping for %s; specify the network configuration option", strings.Join(filter.Networks, ", "))
+		return nil, ovfNetworkRequiredError(filter.Networks, adapters)
 	}
 
 	net, err := d.FindNetwork(vsphereNetworkName)
@@ -156,7 +160,15 @@ func validateContentLibraryDeploymentOption(deploymentOption string, params []vc
 	return fmt.Errorf("deployment option '%s' specified but OVF does not define any deployment options", deploymentOption)
 }
 
-func (d *VCenterDriver) applyContentLibraryOvfPostDeploy(vm VirtualMachine, config *ContentLibraryDeployConfig) error {
+func (d *VCenterDriver) applyContentLibraryOvfPostDeploy(ctx context.Context, vm VirtualMachine, config *ContentLibraryDeployConfig) error {
+	if len(config.NetworkAdapters) > 0 {
+		vmDriver, ok := vm.(*VirtualMachineDriver)
+		if !ok {
+			return fmt.Errorf("unexpected virtual machine type %T", vm)
+		}
+		return vmDriver.configureNetworkAdapters(ctx, config.NetworkAdapters, config.Host)
+	}
+
 	if config.MacAddress == "" {
 		return nil
 	}

@@ -40,6 +40,7 @@ type OvfDeployConfig struct {
 	Datastore        string
 	Network          string
 	MacAddress       string
+	NetworkAdapters  []AdapterConfig
 	Annotation       string
 	VAppProperties   map[string]string
 	DeploymentOption string // OVF deployment option such as "small", "medium", or "large".
@@ -118,6 +119,14 @@ func (d *VCenterDriver) DeployOvf(ctx context.Context, config *OvfDeployConfig, 
 		d.reportOvfWarnings(importSpecResult.Warning, ui)
 	}
 
+	if len(config.NetworkAdapters) > 0 {
+		if spec, ok := importSpecResult.ImportSpec.(*types.VirtualMachineImportSpec); ok {
+			if n := CountEthernetCardSpecs(spec.ConfigSpec.DeviceChange); n != len(config.NetworkAdapters) {
+				return nil, d.wrapOvfError("network adapter configuration failed", AdapterCountError(len(config.NetworkAdapters), n), label)
+			}
+		}
+	}
+
 	log.Printf("[INFO] Starting OVF import operation...")
 
 	// Start the vApp import: vSphere returns an NFC lease through which disk files are uploaded.
@@ -140,8 +149,8 @@ func (d *VCenterDriver) DeployOvf(ctx context.Context, config *OvfDeployConfig, 
 	// Get the imported virtual machine reference from the lease info.
 	vmRef := info.Entity
 	vm := d.NewVM(&vmRef)
-	if err := d.applyOvfPostImportConfig(vm, config); err != nil {
-		return nil, d.wrapOvfError("failed to apply post-import virtual machine configuration", err, label)
+	if err := d.applyOvfPostImportConfig(ctx, vm, config); err != nil {
+		return vm, d.wrapOvfError("failed to apply post-import virtual machine configuration", err, label)
 	}
 	return vm, nil
 }
@@ -201,7 +210,17 @@ func (d *VCenterDriver) uploadOvfFile(ctx context.Context, lease *nfc.Lease, arc
 
 // applyOvfPostImportConfig applies settings that are not part of the OVF import
 // spec.
-func (d *VCenterDriver) applyOvfPostImportConfig(vm VirtualMachine, config *OvfDeployConfig) error {
+func (d *VCenterDriver) applyOvfPostImportConfig(ctx context.Context, vm VirtualMachine, config *OvfDeployConfig) error {
+	if len(config.NetworkAdapters) > 0 {
+		vmDriver, ok := vm.(*VirtualMachineDriver)
+		if !ok {
+			return fmt.Errorf("unexpected virtual machine type %T", vm)
+		}
+		if err := vmDriver.configureNetworkAdapters(ctx, config.NetworkAdapters, config.Host); err != nil {
+			return err
+		}
+	}
+
 	if config.Annotation == "" && config.MacAddress == "" {
 		return nil
 	}
@@ -428,7 +447,7 @@ func (d *VCenterDriver) validateOvfDeploymentConfig(config *OvfDeployConfig) err
 
 // buildOvfNetworkMappings maps OVF descriptor network names to a vSphere network.
 // When the OVF defines multiple networks, each name is mapped to the same configured network.
-func (d *VCenterDriver) buildOvfNetworkMappings(ovfNetworks []types.OvfNetworkInfo, vsphereNetworkName string) ([]types.OvfNetworkMapping, error) {
+func (d *VCenterDriver) buildOvfNetworkMappings(ovfNetworks []types.OvfNetworkInfo, vsphereNetworkName string, adapters bool) ([]types.OvfNetworkMapping, error) {
 	if len(ovfNetworks) == 0 {
 		return nil, nil
 	}
@@ -438,7 +457,7 @@ func (d *VCenterDriver) buildOvfNetworkMappings(ovfNetworks []types.OvfNetworkIn
 		for _, ovfNet := range ovfNetworks {
 			names = append(names, ovfNet.Name)
 		}
-		return nil, fmt.Errorf("OVF requires network mapping for %s; specify the network configuration option", strings.Join(names, ", "))
+		return nil, ovfNetworkRequiredError(names, adapters)
 	}
 
 	network, err := d.FindNetwork(vsphereNetworkName)
@@ -479,7 +498,11 @@ func (d *VCenterDriver) createOvfImportParams(config *OvfDeployConfig, parseResu
 		ovfNetworks = parseResult.Network
 	}
 
-	networkMappings, err := d.buildOvfNetworkMappings(ovfNetworks, config.Network)
+	mappingNetwork := config.Network
+	if len(config.NetworkAdapters) > 0 {
+		mappingNetwork = FirstAdapterNetwork(config.NetworkAdapters)
+	}
+	networkMappings, err := d.buildOvfNetworkMappings(ovfNetworks, mappingNetwork, len(config.NetworkAdapters) > 0)
 	if err != nil {
 		return nil, err
 	}
@@ -760,4 +783,11 @@ func (d *VCenterDriver) reportOvfWarnings(warnings []types.LocalizedMethodFault,
 		}
 		ui.Sayf("  - %s", warning.LocalizedMessage)
 	}
+}
+
+func ovfNetworkRequiredError(names []string, adapters bool) error {
+	if adapters {
+		return fmt.Errorf("OVF requires network mapping for %s; set 'network' on at least one 'network_adapters' block", strings.Join(names, ", "))
+	}
+	return fmt.Errorf("OVF requires network mapping for %s; specify the network configuration option", strings.Join(names, ", "))
 }

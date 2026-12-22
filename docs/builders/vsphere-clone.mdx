@@ -57,6 +57,7 @@ Sources fall into two groups:
 | `disk_controller_type`   | Yes                   | No         |
 | `network`                | Yes                   | Yes        |
 | `mac_address`            | Yes                   | Yes        |
+| `network_adapters`       | Yes                   | Yes        |
 | `vapp.properties`        | Yes (if present)      | Yes        |
 | `vapp.deployment_option` | No                    | Yes        |
 
@@ -100,6 +101,49 @@ clone options apply when deploying from a `content_library_source`.
 **Optional:**
 
 @include 'builder/vsphere/clone/ContentLibrarySourceConfig-not-required.mdx'
+
+### Network Adapter Configuration
+
+@include 'builder/vsphere/clone/NetworkAdapterConfig.mdx'
+
+**Optional:**
+
+@include 'builder/vsphere/clone/NetworkAdapterConfig-not-required.mdx'
+
+Without `network_adapters`, `network` and `mac_address` configure only the
+primary network adapter, as described in the
+[clone configuration](#clone-configuration) section.
+
+An empty block keeps that adapter as created from the source. The following
+example keeps the first adapter and connects the second to another network:
+
+HCL Example:
+
+```hcl
+network_adapters {}
+
+network_adapters {
+  network = "blue-network"
+}
+```
+
+JSON Example:
+
+```json
+"network_adapters": [
+  {},
+  {
+    "network": "blue-network"
+  }
+]
+```
+
+-> **Note:** Adapters are matched in ascending device key order, the same order
+used by `ip_wait_adapter_index` and `customize.network_interface`. The PCI slot
+number does not determine the order.
+
+-> **Note:** `remove_network_adapter` still removes every network adapter after
+shutdown.
 
 ### Storage Configuration
 

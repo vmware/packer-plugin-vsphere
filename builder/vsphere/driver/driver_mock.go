@@ -19,10 +19,12 @@ type Mock struct {
 	FindDatastoreErr                    error
 	VM                                  VirtualMachine
 	DeployOvfError                      error
+	DeployOvfVMOnError                  bool
 	DeployOvfVM                         VirtualMachine
 	GetOvfOptionsError                  error
 	ResolveContentLibraryItemError      error
 	DeployContentLibraryItemError       error
+	DeployContentLibraryItemVMOnError   bool
 	DeployContentLibraryItemVM          VirtualMachine
 	FindStoragePolicyIDErr              error
 	FindCompatibleDatastoreResult       Datastore
@@ -180,10 +182,14 @@ func (d *Mock) DeployOvf(ctx context.Context, config *OvfDeployConfig, ui packer
 	d.DeployOvfConfig = config
 
 	if d.DeployOvfShouldFail {
-		if d.DeployOvfError != nil {
-			return nil, d.DeployOvfError
+		var vm VirtualMachine
+		if d.DeployOvfVMOnError {
+			vm = d.DeployOvfVM
 		}
-		return nil, fmt.Errorf("deploy OVF failed")
+		if d.DeployOvfError != nil {
+			return vm, d.DeployOvfError
+		}
+		return vm, fmt.Errorf("deploy OVF failed")
 	}
 
 	if d.DeployOvfVM == nil {
@@ -258,10 +264,14 @@ func (d *Mock) DeployContentLibraryItem(ctx context.Context, config *ContentLibr
 	d.DeployContentLibraryItemConfig = config
 
 	if d.DeployContentLibraryItemShouldFail {
-		if d.DeployContentLibraryItemError != nil {
-			return nil, d.DeployContentLibraryItemError
+		var vm VirtualMachine
+		if d.DeployContentLibraryItemVMOnError {
+			vm = d.DeployContentLibraryItemVM
 		}
-		return nil, fmt.Errorf("deploy content library item failed")
+		if d.DeployContentLibraryItemError != nil {
+			return vm, d.DeployContentLibraryItemError
+		}
+		return vm, fmt.Errorf("deploy content library item failed")
 	}
 
 	if d.DeployContentLibraryItemVM == nil {

@@ -47,7 +47,7 @@ func (d *VCenterDriver) deployVmtxLibraryItem(ctx context.Context, item *library
 
 	vmDriver := d.NewVM(ref).(*VirtualMachineDriver)
 	if err := d.applyVmtxLibraryItemPostDeploy(ctx, vmDriver, config); err != nil {
-		return nil, fmt.Errorf("failed to apply post-deploy virtual machine configuration: %s", err)
+		return vmDriver, fmt.Errorf("failed to apply post-deploy virtual machine configuration: %s", err)
 	}
 
 	log.Printf("[INFO] Successfully deployed virtual machine from content library item VM template '%s'", item.Name)
@@ -87,7 +87,16 @@ func (d *VCenterDriver) applyVmtxLibraryItemPostDeploy(ctx context.Context, vm *
 		needsReconfigure = true
 	}
 
-	if config.Network != "" {
+	if len(config.NetworkAdapters) > 0 {
+		changes, err := adapterDeviceChanges(devices, config.NetworkAdapters, vm.driver.networkBackingResolver(ctx, config.Host))
+		if err != nil {
+			return err
+		}
+		if len(changes) > 0 {
+			configSpec.DeviceChange = append(configSpec.DeviceChange, changes...)
+			needsReconfigure = true
+		}
+	} else if config.Network != "" {
 		net, err := vm.driver.FindNetwork(config.Network)
 		if err != nil {
 			return fmt.Errorf("error finding network: %s", err)
