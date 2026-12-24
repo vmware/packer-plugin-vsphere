@@ -603,6 +603,28 @@ JSON Example:
   ],
 ```
 
+To install a specific or the latest VMware Tools release instead, use the
+[`vsphere-vmware-tools`](/packer/integrations/vmware/vsphere/latest/components/data-source/vsphere-vmware-tools)
+data source for the `iso_url` and `iso_checksum`, and add the Windows ISO to the `iso_paths`. The
+VMware Tools ISO is not bootable, so the firmware skips it and boots from the Windows ISO.
+
+```hcl
+data "vsphere-vmware-tools" "windows" {
+  version = "13.1.10"
+}
+
+source "vsphere-iso" "example" {
+  # ... other configuration ...
+  iso_url      = data.vsphere-vmware-tools.windows.iso_url
+  iso_checksum = data.vsphere-vmware-tools.windows.iso_checksum
+
+  iso_paths = [
+    "[datastore] iso/windows-server.iso"
+  ]
+  # ... other configuration ...
+}
+```
+
 <!-- Code generated from the comments of the CDConfig struct in multistep/commonsteps/extra_iso_config.go; DO NOT EDIT MANUALLY -->
 
 An iso (CD) containing custom files can be made available for your build.

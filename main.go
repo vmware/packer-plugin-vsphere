@@ -22,6 +22,7 @@ import (
 	"github.com/vmware/packer-plugin-vsphere/datasource/network"
 	"github.com/vmware/packer-plugin-vsphere/datasource/resourcepool"
 	"github.com/vmware/packer-plugin-vsphere/datasource/virtualmachine"
+	"github.com/vmware/packer-plugin-vsphere/datasource/vmwaretools"
 	"github.com/vmware/packer-plugin-vsphere/post-processor/vsphere"
 	vsphereTemplate "github.com/vmware/packer-plugin-vsphere/post-processor/vsphere-template"
 	"github.com/vmware/packer-plugin-vsphere/version"
@@ -43,6 +44,7 @@ func main() {
 	pps.RegisterDatasource("network", new(network.Datasource))
 	pps.RegisterDatasource("resource-pool", new(resourcepool.Datasource))
 	pps.RegisterDatasource("virtualmachine", new(virtualmachine.Datasource))
+	pps.RegisterDatasource("vmware-tools", new(vmwaretools.Datasource))
 	pps.RegisterPostProcessor(plugin.DEFAULT_NAME, new(vsphere.PostProcessor))
 	pps.RegisterPostProcessor("template", new(vsphereTemplate.PostProcessor))
 	pps.SetVersion(version.PluginVersion)

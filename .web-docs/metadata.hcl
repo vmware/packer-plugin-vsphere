@@ -89,4 +89,9 @@ integration {
     name = "vSphere Content Library Item"
     slug = "vsphere-content-library-item"
   }
+  component {
+    type = "data-source"
+    name = "vSphere VMware Tools"
+    slug = "vsphere-vmware-tools"
+  }
 }

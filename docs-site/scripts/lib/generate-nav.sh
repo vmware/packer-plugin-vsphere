@@ -25,6 +25,7 @@ component_display_name() {
     compute-cluster) echo "Compute Cluster" ;;
     hardware-version) echo "Hardware Version" ;;
     guest-os) echo "Guest OS" ;;
+    vmware-tools) echo "VMware Tools" ;;
     resource-pool) echo "Resource Pool" ;;
     network) echo "Network" ;;
     content-library) echo "Content Library" ;;

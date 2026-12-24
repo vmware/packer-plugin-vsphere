@@ -125,3 +125,50 @@ func TestISOConfig_RemoveVApp(t *testing.T) {
 		})
 	}
 }
+
+func TestISOConfig_ISOChecksum(t *testing.T) {
+	const checksumError = "invalid checksum"
+	for name, tc := range map[string]struct {
+		checksum    string
+		extra       map[string]any
+		wantErr     string
+		wantWarning bool
+	}{
+		"valid":                   {checksum: "md5:5be8a16beb26a256fe6c8c46960d0fc3"},
+		"unknown":                 {checksum: "<unknown>"},
+		"unknown with both URLs":  {checksum: "<unknown>", extra: map[string]any{"iso_urls": []any{"https://example.com/b.iso"}}, wantErr: "Only one of iso_url or iso_urls"},
+		"none":                    {checksum: "none", wantWarning: true},
+		"missing":                 {wantErr: "A checksum must be specified"},
+		"invalid":                 {checksum: "md5:zz", wantErr: checksumError},
+		"contains the marker":     {checksum: "md5:<unknown>", wantErr: checksumError},
+		"unknown is case matched": {checksum: "<UNKNOWN>", wantErr: checksumError},
+	} {
+		t.Run(name, func(t *testing.T) {
+			raw := minimalISOConfig()
+			raw["iso_url"] = "https://example.com/a.iso"
+			raw["iso_checksum"] = tc.checksum
+			for k, v := range tc.extra {
+				raw[k] = v
+			}
+			c := new(Config)
+			warnings, err := c.Prepare(raw)
+			if tc.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tc.wantErr) {
+					t.Fatalf("expected error containing %q, got: %v", tc.wantErr, err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("unexpected error: %s", err)
+			}
+			// An unresolved value must never turn into "none", which would
+			// turn off the verification of the download.
+			if !strings.EqualFold(c.ISOChecksum, tc.checksum) {
+				t.Errorf("expected iso_checksum %q to be kept, got %q", tc.checksum, c.ISOChecksum)
+			}
+			if got := strings.Contains(strings.Join(warnings, "\n"), "checksum"); got != tc.wantWarning {
+				t.Errorf("unexpected warnings: %q", warnings)
+			}
+		})
+	}
+}
