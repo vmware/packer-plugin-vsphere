@@ -18,6 +18,10 @@ import (
 	"github.com/vmware/packer-plugin-vsphere/builder/vsphere/driver"
 )
 
+// unknownValue is what Packer passes for a value that it cannot resolve yet,
+// such as a data source output during `packer validate`.
+const unknownValue = "<unknown>"
+
 type Config struct {
 	packerCommon.PackerConfig `mapstructure:",squash"`
 	commonsteps.HTTPConfig    `mapstructure:",squash"`
@@ -112,7 +116,7 @@ func (c *Config) Prepare(raws ...any) ([]string, error) {
 	errs := new(packersdk.MultiError)
 
 	if c.ISOUrls != nil || c.RawSingleISOUrl != "" {
-		isoWarnings, isoErrs := c.ISOConfig.Prepare(&c.ctx)
+		isoWarnings, isoErrs := c.prepareISO()
 		warnings = append(warnings, isoWarnings...)
 		errs = packersdk.MultiErrorAppend(errs, isoErrs...)
 	}
@@ -158,4 +162,21 @@ func (c *Config) Prepare(raws ...any) ([]string, error) {
 	}
 
 	return warnings, nil
+}
+
+// prepareISO validates the ISO options. An iso_checksum that is not known yet
+// cannot be parsed, so only the other ISO options are validated. The value is
+// left as is: if it were still unknown in a build, the download would fail
+// instead of skipping verification.
+func (c *Config) prepareISO() ([]string, []error) {
+	if c.ISOChecksum != unknownValue {
+		return c.ISOConfig.Prepare(&c.ctx)
+	}
+
+	// With "none", the SDK skips the checksum and returns only a warning about
+	// its absence, which does not apply here.
+	c.ISOChecksum = "none"
+	_, errs := c.ISOConfig.Prepare(&c.ctx)
+	c.ISOChecksum = unknownValue
+	return nil, errs
 }

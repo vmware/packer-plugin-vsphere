@@ -571,36 +571,75 @@ In HCL2:
 For each ISO defined in the CD-ROM configuration, a CD-ROM device is added.
 
 If the `iso_url` is defined in addition to the `iso_paths`, the `iso_url` is added to the virtual
-machine first. This keeps the `iso_url` first in the boot order by default, allowing the boot ISO to
-be defined by the `iso_url` and the VMware Tools ISO added from ESX host.
+machine first. This keeps the `iso_url` first in the boot order by default.
 
-HCL Example:
+To attach a VMware Tools ISO for a Windows guest, use one of these layouts.
+
+**Tools ISO from the ESX host.** Put the Windows ISO in `iso_url` and the host
+Tools ISO in `iso_paths`. The builder attaches `iso_url` first, so Windows Setup
+boots from the first CD-ROM. The Tools ISO is the version installed on that
+ESX host.
 
 ```hcl
+iso_url      = "https://example.com/isos/windows-server.iso"
+iso_checksum = "sha256:..."
+
+iso_paths = [
+  "[] /vmimages/tools-isoimages/windows.iso"
+]
+```
+
+**Tools ISO from a datastore or content library.** Put the Windows ISO first
+and the Tools ISO second, so Windows Setup boots from the first CD-ROM. Use a
+datastore path or a content library path in the `<library>/<item>/<file>` form.
+The [`vsphere-content-library-item`](/packer/integrations/vmware/vsphere/latest/components/data-source/vsphere-content-library-item)
+data source can supply the content library path.
+
+```hcl
+iso_paths = [
+  "[datastore] iso/windows-server.iso",
+  "[datastore] iso/VMware-tools-windows.iso"
+]
+```
+
+```hcl
+iso_url      = "https://example.com/isos/windows-server.iso"
+iso_checksum = "sha256:..."
+
+iso_paths = [
+  "lib01/vmware-tools/VMware-tools-windows.iso"
+]
+```
+
+**Tools ISO from the Broadcom repository.** Use the
+[`vsphere-vmware-tools`](/packer/integrations/vmware/vsphere/latest/components/data-source/vsphere-vmware-tools)
+data source for `iso_url` and `iso_checksum`, and add the Windows ISO to
+`iso_paths`. The builder attaches the VMware Tools ISO first. That ISO is not
+bootable, but EFI firmware can still present the Windows **Press any key to
+boot from CD or DVD...** prompt. Send `<spacebar>` immediately and repeat it.
+See the data source documentation for the guest installer requirements.
+
+```hcl
+data "vsphere-vmware-tools" "windows" {
+  version = "13.1.10"
+}
+
 source "vsphere-iso" "example" {
   # ... other configuration ...
-  iso_urls = [
-    "windows-server.iso",
-    "https://example.com/isos/windows-server.iso"
-  ]
+  iso_url      = data.vsphere-vmware-tools.windows.iso_url
+  iso_checksum = data.vsphere-vmware-tools.windows.iso_checksum
 
   iso_paths = [
-    "[] /usr/lib/vmware/isoimages/windows.iso"
+    "[datastore] iso/windows-server.iso"
+  ]
+
+  boot_order   = "cdrom,disk"
+  boot_wait    = "1s"
+  boot_command = [
+    "<spacebar><wait1s><spacebar><wait1s><spacebar><wait1s><spacebar><wait1s><spacebar>"
   ]
   # ... other configuration ...
 }
-```
-
-JSON Example:
-
-```json
-  "iso_urls": [
-    "windows-server.iso",
-    "https://example.com/isos/windows-server.iso"
-  ],
-  "iso_paths": [
-      "[] /usr/lib/vmware/isoimages/windows.iso"
-  ],
 ```
 
 <!-- Code generated from the comments of the CDConfig struct in multistep/commonsteps/extra_iso_config.go; DO NOT EDIT MANUALLY -->
