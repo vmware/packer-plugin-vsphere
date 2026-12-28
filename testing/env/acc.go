@@ -37,6 +37,16 @@ type AccConfig struct {
 	OVFUsername        string
 	OVFPassword        string
 	OVFSkipTLSVerify   bool
+
+	SupervisorKubeconfig      string
+	SupervisorNamespace       string
+	SupervisorClass           string
+	SupervisorStorageClass    string
+	SupervisorImage           string
+	SupervisorPublishLocation string
+	SupervisorImportURL       string
+	SupervisorImportCACert    string
+	SupervisorImportLocation  string
 }
 
 // AccFromEnv returns an AccConfig populated from the environment, falling back
@@ -73,6 +83,16 @@ func AccFromEnv() AccConfig {
 		OVFUsername:        GetenvOrDefault(OVFUsername, DefaultOVFUsername),
 		OVFPassword:        GetenvOrDefault(OVFPassword, DefaultOVFPassword),
 		OVFSkipTLSVerify:   Truthy(OVFSkipTLSVerify),
+
+		SupervisorKubeconfig:      GetenvOrDefault(SupervisorKubeconfig, DefaultSupervisorKubeconfig),
+		SupervisorNamespace:       GetenvOrDefault(SupervisorNamespace, DefaultSupervisorNamespace),
+		SupervisorClass:           GetenvOrDefault(SupervisorClass, DefaultSupervisorClass),
+		SupervisorStorageClass:    GetenvOrDefault(SupervisorStorageClass, DefaultSupervisorStorageClass),
+		SupervisorImage:           GetenvOrDefault(SupervisorImage, DefaultSupervisorImage),
+		SupervisorPublishLocation: GetenvOrDefault(SupervisorPublishLocation, DefaultSupervisorPublishLocation),
+		SupervisorImportURL:       GetenvOrDefault(SupervisorImportURL, DefaultSupervisorImportURL),
+		SupervisorImportCACert:    GetenvOrDefault(SupervisorImportCACert, DefaultSupervisorImportCACert),
+		SupervisorImportLocation:  GetenvOrDefault(SupervisorImportLocation, DefaultSupervisorImportLocation),
 	}
 }
 

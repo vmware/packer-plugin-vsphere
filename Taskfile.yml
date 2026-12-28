@@ -71,9 +71,17 @@ tasks:
     cmds:
       - PACKER_ACC=1 go test ./builder/vsphere/clone -count {{.COUNT}} -v -timeout=30m -run '{{.TESTACC_BUILDER_CLONE_RUN}}'
 
+  testacc-builder-supervisor:
+    desc: Run vsphere-supervisor matrix acceptance tests.
+    deps: [dev]
+    vars:
+      TESTACC_BUILDER_SUPERVISOR_RUN: '{{.TESTACC_BUILDER_SUPERVISOR_RUN | default "TestAccSupervisorBuilder_Matrix"}}'
+    cmds:
+      - PACKER_ACC=1 go test ./builder/vsphere/supervisor -count {{.COUNT}} -v -timeout=90m -run '{{.TESTACC_BUILDER_SUPERVISOR_RUN}}'
+
   testacc-builder:
     desc: Run all builder acceptance tests.
-    deps: [testacc-builder-iso, testacc-builder-clone]
+    deps: [testacc-builder-iso, testacc-builder-clone, testacc-builder-supervisor]
 
   testacc-post-processor-vsphere:
     desc: Run vsphere post-processor acceptance tests.
