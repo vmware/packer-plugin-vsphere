@@ -1,0 +1,14 @@
+<!-- Code generated from the comments of the Config struct in datasource/vmwaretools/data.go; DO NOT EDIT MANUALLY -->
+
+- `version` (string) - The VMware Tools release to find. Defaults to `latest`. One of:
+  
+    - `latest` - The highest version that has an ISO.
+    - An exact version (e.g. `13.1.10`). Returns an error if the release
+      has no ISO. Omitted parts are zero, so `13.1` is `13.1.0`.
+    - A version constraint (e.g. `~> 12.5` or `>= 12.4, < 13.0`). The
+      highest matching version that has an ISO.
+
+- `architecture` (string) - The architecture of the Windows guest operating system. One of `x64` or
+  `arm64`. Defaults to `x64`.
+
+<!-- End of code generated from the comments of the Config struct in datasource/vmwaretools/data.go; -->
