@@ -290,7 +290,8 @@ func (s *StepCreateSource) getImageInfo(ctx context.Context, logger *PackerLogge
 		Name:      s.Config.ImageName,
 	}, &vmi); err == nil {
 		logger.Info("Found namespace scoped VM image of type %q", vmi.Status.Type)
-		imgKind = vmi.Kind
+		// TypeMeta is not reliably populated on typed Get results.
+		imgKind = "VirtualMachineImage"
 		imgType = vmi.Status.Type
 		return
 	}
@@ -305,7 +306,7 @@ func (s *StepCreateSource) getImageInfo(ctx context.Context, logger *PackerLogge
 		Name: s.Config.ImageName,
 	}, &cvmi); err == nil {
 		logger.Info("Found cluster scoped VM image of type %q", cvmi.Status.Type)
-		imgKind = cvmi.Kind
+		imgKind = "ClusterVirtualMachineImage"
 		imgType = cvmi.Status.Type
 		return
 	}
