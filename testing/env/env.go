@@ -12,35 +12,44 @@ import (
 // Default variable values for acceptance tests.
 
 const (
-	DefaultVcenterServer        = "vc01.example.com"
-	DefaultVsphereUsername      = "administrator@vsphere.local"
-	DefaultVspherePassword      = "VMw@re1!"
-	DefaultDatacenter           = "dc01"
-	DefaultVsphereHost          = "esx01.example.com"
-	DefaultVsphereHostSecondary = "esx01.example.com"
-	DefaultDatastore            = "nfs"
-	DefaultDatastoreCluster     = "nfs-dsc01"
-	DefaultCluster              = "cl01"
-	DefaultClusterDRS           = "cl01"
-	DefaultFolder               = "acc-test-fd01"
-	DefaultResourcePool         = "acc-test-rp01"
-	DefaultNetwork              = "VM Network"
-	DefaultTemplate             = "alpine-vm-template"
-	DefaultISOPath              = "[iso] iso/linux/alpine/3/amd64/alpine-standard-3.23.4-x86_64.iso"
-	DefaultContentLibrary       = "lib01"
-	DefaultContentLibraryVMTX   = "alpine-vm-template"
-	DefaultContentLibraryOVF    = "alpine-ovf-template"
-	DefaultTagCategory          = "color"
-	DefaultTagA                 = "blue"
-	DefaultTagB                 = "red"
-	DefaultStoragePolicyA       = "blue"
-	DefaultStoragePolicyB       = "green"
-	DefaultStoragePolicyC       = "" // Optional; set VSPHERE_STORAGE_POLICY_C (e.g. red) for a third disk.
-	DefaultNotes                = "Built by Acceptance Tests"
-	DefaultOVFURL               = "" // OVF/OVA HTTPS URLs; Acceptance test skip when unset.
-	DefaultOVAURL               = "" // OVF/OVA HTTPS URLs; Acceptance test skip when unset.
-	DefaultOVFUsername          = "" // OVF/OVA HTTPS Username; Acceptance test skip when unset.
-	DefaultOVFPassword          = "" // OVF/OVA HTTPS Password; Acceptance test skip when unset.
+	DefaultVcenterServer             = "vc01.example.com"
+	DefaultVsphereUsername           = "administrator@vsphere.local"
+	DefaultVspherePassword           = "VMw@re1!"
+	DefaultDatacenter                = "dc01"
+	DefaultVsphereHost               = "esx01.example.com"
+	DefaultVsphereHostSecondary      = "esx01.example.com"
+	DefaultDatastore                 = "nfs"
+	DefaultDatastoreCluster          = "nfs-dsc01"
+	DefaultCluster                   = "cl01"
+	DefaultClusterDRS                = "cl01"
+	DefaultFolder                    = "acc-test-fd01"
+	DefaultResourcePool              = "acc-test-rp01"
+	DefaultNetwork                   = "VM Network"
+	DefaultTemplate                  = "alpine-vm-template"
+	DefaultISOPath                   = "[iso] iso/linux/alpine/3/amd64/alpine-standard-3.23.4-x86_64.iso"
+	DefaultContentLibrary            = "lib01"
+	DefaultContentLibraryVMTX        = "alpine-vm-template"
+	DefaultContentLibraryOVF         = "alpine-ovf-template"
+	DefaultTagCategory               = "color"
+	DefaultTagA                      = "blue"
+	DefaultTagB                      = "red"
+	DefaultStoragePolicyA            = "blue"
+	DefaultStoragePolicyB            = "green"
+	DefaultStoragePolicyC            = "" // Optional; set VSPHERE_STORAGE_POLICY_C (e.g. red) for a third disk.
+	DefaultNotes                     = "Built by Acceptance Tests"
+	DefaultOVFURL                    = "" // OVF/OVA HTTPS URLs; Acceptance test skip when unset.
+	DefaultOVAURL                    = "" // OVF/OVA HTTPS URLs; Acceptance test skip when unset.
+	DefaultOVFUsername               = "" // OVF/OVA HTTPS Username; Acceptance test skip when unset.
+	DefaultOVFPassword               = "" // OVF/OVA HTTPS Password; Acceptance test skip when unset.
+	DefaultSupervisorKubeconfig      = "" // Supervisor ACC skip when unset.
+	DefaultSupervisorNamespace       = ""
+	DefaultSupervisorClass           = ""
+	DefaultSupervisorStorageClass    = ""
+	DefaultSupervisorImage           = ""
+	DefaultSupervisorPublishLocation = ""
+	DefaultSupervisorImportURL       = ""
+	DefaultSupervisorImportCACert    = ""
+	DefaultSupervisorImportLocation  = ""
 )
 
 // Environment variable names for acceptance tests overrides.
@@ -77,6 +86,16 @@ const (
 	OVFPassword          = "VSPHERE_OVF_PASSWORD"
 	OVFSkipTLSVerify     = "VSPHERE_OVF_SKIP_TLS_VERIFY"
 	PackerAcc            = "PACKER_ACC"
+
+	SupervisorKubeconfig      = "VSPHERE_SUPERVISOR_KUBECONFIG"
+	SupervisorNamespace       = "VSPHERE_SUPERVISOR_NAMESPACE"
+	SupervisorClass           = "VSPHERE_SUPERVISOR_CLASS"
+	SupervisorStorageClass    = "VSPHERE_SUPERVISOR_STORAGE_CLASS"
+	SupervisorImage           = "VSPHERE_SUPERVISOR_IMAGE"
+	SupervisorPublishLocation = "VSPHERE_SUPERVISOR_PUBLISH_LOCATION"
+	SupervisorImportURL       = "VSPHERE_SUPERVISOR_IMPORT_URL"
+	SupervisorImportCACert    = "VSPHERE_SUPERVISOR_IMPORT_CACERT"
+	SupervisorImportLocation  = "VSPHERE_SUPERVISOR_IMPORT_LOCATION"
 )
 
 // Truthy reports whether an environment variable is a common truthy value

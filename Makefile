@@ -8,7 +8,7 @@ HASHICORP_PACKER_PLUGIN_SDK_VERSION?=$(shell go list -m github.com/hashicorp/pac
 
 .PHONY: dev build test install-packer-sdc plugin-check testacc \
 	testacc-datasource \
-	testacc-builder testacc-builder-iso testacc-builder-clone \
+	testacc-builder testacc-builder-iso testacc-builder-clone testacc-builder-supervisor \
 	testacc-post-processor testacc-post-processor-vsphere testacc-post-processor-vsphere-template \
 	generate docs-deps docs-prepare docs-test docs-test-links docs-test-internal-links docs-test-admonitions \
 	docs-test-example-labels docs-test-group-example-tabs docs-test-normalize docs-test-github-alerts \
@@ -45,7 +45,11 @@ TESTACC_BUILDER_CLONE_RUN?=TestAccCloneBuilder_Matrix
 testacc-builder-clone: dev
 	@PACKER_ACC=1 go test ./builder/vsphere/clone -count $(COUNT) -v -timeout=30m -run '$(TESTACC_BUILDER_CLONE_RUN)'
 
-testacc-builder: testacc-builder-iso testacc-builder-clone
+TESTACC_BUILDER_SUPERVISOR_RUN?=TestAccSupervisorBuilder_Matrix
+testacc-builder-supervisor: dev
+	@PACKER_ACC=1 go test ./builder/vsphere/supervisor -count $(COUNT) -v -timeout=90m -run '$(TESTACC_BUILDER_SUPERVISOR_RUN)'
+
+testacc-builder: testacc-builder-iso testacc-builder-clone testacc-builder-supervisor
 
 TESTACC_POST_PROCESSOR_VSPHERE_RUN?=TestAccPostProcessorVSphere_Matrix
 testacc-post-processor-vsphere: dev

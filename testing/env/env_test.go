@@ -26,67 +26,85 @@ func TestAccFromEnv_defaults(t *testing.T) {
 
 	acc := AccFromEnv()
 	checks := map[string]string{
-		"VCenterServer":      DefaultVcenterServer,
-		"Username":           DefaultVsphereUsername,
-		"Password":           DefaultVspherePassword,
-		"Datacenter":         DefaultDatacenter,
-		"Host":               DefaultVsphereHost,
-		"HostSecondary":      DefaultVsphereHostSecondary,
-		"Datastore":          DefaultDatastore,
-		"DatastoreCluster":   DefaultDatastoreCluster,
-		"Cluster":            DefaultCluster,
-		"ClusterDRS":         DefaultClusterDRS,
-		"Folder":             DefaultFolder,
-		"ResourcePool":       DefaultResourcePool,
-		"Network":            DefaultNetwork,
-		"Template":           DefaultTemplate,
-		"ISOPath":            DefaultISOPath,
-		"ContentLibrary":     DefaultContentLibrary,
-		"ContentLibraryVMTX": DefaultContentLibraryVMTX,
-		"ContentLibraryOVF":  DefaultContentLibraryOVF,
-		"TagCategory":        DefaultTagCategory,
-		"TagA":               DefaultTagA,
-		"TagB":               DefaultTagB,
-		"StoragePolicyA":     DefaultStoragePolicyA,
-		"StoragePolicyB":     DefaultStoragePolicyB,
-		"StoragePolicyC":     DefaultStoragePolicyC,
-		"Notes":              DefaultNotes,
-		"OVFURL":             DefaultOVFURL,
-		"OVAURL":             DefaultOVAURL,
-		"OVFUsername":        DefaultOVFUsername,
-		"OVFPassword":        DefaultOVFPassword,
+		"VCenterServer":             DefaultVcenterServer,
+		"Username":                  DefaultVsphereUsername,
+		"Password":                  DefaultVspherePassword,
+		"Datacenter":                DefaultDatacenter,
+		"Host":                      DefaultVsphereHost,
+		"HostSecondary":             DefaultVsphereHostSecondary,
+		"Datastore":                 DefaultDatastore,
+		"DatastoreCluster":          DefaultDatastoreCluster,
+		"Cluster":                   DefaultCluster,
+		"ClusterDRS":                DefaultClusterDRS,
+		"Folder":                    DefaultFolder,
+		"ResourcePool":              DefaultResourcePool,
+		"Network":                   DefaultNetwork,
+		"Template":                  DefaultTemplate,
+		"ISOPath":                   DefaultISOPath,
+		"ContentLibrary":            DefaultContentLibrary,
+		"ContentLibraryVMTX":        DefaultContentLibraryVMTX,
+		"ContentLibraryOVF":         DefaultContentLibraryOVF,
+		"TagCategory":               DefaultTagCategory,
+		"TagA":                      DefaultTagA,
+		"TagB":                      DefaultTagB,
+		"StoragePolicyA":            DefaultStoragePolicyA,
+		"StoragePolicyB":            DefaultStoragePolicyB,
+		"StoragePolicyC":            DefaultStoragePolicyC,
+		"Notes":                     DefaultNotes,
+		"OVFURL":                    DefaultOVFURL,
+		"OVAURL":                    DefaultOVAURL,
+		"OVFUsername":               DefaultOVFUsername,
+		"OVFPassword":               DefaultOVFPassword,
+		"SupervisorKubeconfig":      DefaultSupervisorKubeconfig,
+		"SupervisorNamespace":       DefaultSupervisorNamespace,
+		"SupervisorClass":           DefaultSupervisorClass,
+		"SupervisorStorageClass":    DefaultSupervisorStorageClass,
+		"SupervisorImage":           DefaultSupervisorImage,
+		"SupervisorPublishLocation": DefaultSupervisorPublishLocation,
+		"SupervisorImportURL":       DefaultSupervisorImportURL,
+		"SupervisorImportCACert":    DefaultSupervisorImportCACert,
+		"SupervisorImportLocation":  DefaultSupervisorImportLocation,
 	}
 
 	got := map[string]string{
-		"VCenterServer":      acc.VCenterServer,
-		"Username":           acc.Username,
-		"Password":           acc.Password,
-		"Datacenter":         acc.Datacenter,
-		"Host":               acc.Host,
-		"HostSecondary":      acc.HostSecondary,
-		"Datastore":          acc.Datastore,
-		"DatastoreCluster":   acc.DatastoreCluster,
-		"Cluster":            acc.Cluster,
-		"ClusterDRS":         acc.ClusterDRS,
-		"Folder":             acc.Folder,
-		"ResourcePool":       acc.ResourcePool,
-		"Network":            acc.Network,
-		"Template":           acc.Template,
-		"ISOPath":            acc.ISOPath,
-		"ContentLibrary":     acc.ContentLibrary,
-		"ContentLibraryVMTX": acc.ContentLibraryVMTX,
-		"ContentLibraryOVF":  acc.ContentLibraryOVF,
-		"TagCategory":        acc.TagCategory,
-		"TagA":               acc.TagA,
-		"TagB":               acc.TagB,
-		"StoragePolicyA":     acc.StoragePolicyA,
-		"StoragePolicyB":     acc.StoragePolicyB,
-		"StoragePolicyC":     acc.StoragePolicyC,
-		"Notes":              acc.Notes,
-		"OVFURL":             acc.OVFURL,
-		"OVAURL":             acc.OVAURL,
-		"OVFUsername":        acc.OVFUsername,
-		"OVFPassword":        acc.OVFPassword,
+		"VCenterServer":             acc.VCenterServer,
+		"Username":                  acc.Username,
+		"Password":                  acc.Password,
+		"Datacenter":                acc.Datacenter,
+		"Host":                      acc.Host,
+		"HostSecondary":             acc.HostSecondary,
+		"Datastore":                 acc.Datastore,
+		"DatastoreCluster":          acc.DatastoreCluster,
+		"Cluster":                   acc.Cluster,
+		"ClusterDRS":                acc.ClusterDRS,
+		"Folder":                    acc.Folder,
+		"ResourcePool":              acc.ResourcePool,
+		"Network":                   acc.Network,
+		"Template":                  acc.Template,
+		"ISOPath":                   acc.ISOPath,
+		"ContentLibrary":            acc.ContentLibrary,
+		"ContentLibraryVMTX":        acc.ContentLibraryVMTX,
+		"ContentLibraryOVF":         acc.ContentLibraryOVF,
+		"TagCategory":               acc.TagCategory,
+		"TagA":                      acc.TagA,
+		"TagB":                      acc.TagB,
+		"StoragePolicyA":            acc.StoragePolicyA,
+		"StoragePolicyB":            acc.StoragePolicyB,
+		"StoragePolicyC":            acc.StoragePolicyC,
+		"Notes":                     acc.Notes,
+		"OVFURL":                    acc.OVFURL,
+		"OVAURL":                    acc.OVAURL,
+		"OVFUsername":               acc.OVFUsername,
+		"OVFPassword":               acc.OVFPassword,
+		"SupervisorKubeconfig":      acc.SupervisorKubeconfig,
+		"SupervisorNamespace":       acc.SupervisorNamespace,
+		"SupervisorClass":           acc.SupervisorClass,
+		"SupervisorStorageClass":    acc.SupervisorStorageClass,
+		"SupervisorImage":           acc.SupervisorImage,
+		"SupervisorPublishLocation": acc.SupervisorPublishLocation,
+		"SupervisorImportURL":       acc.SupervisorImportURL,
+		"SupervisorImportCACert":    acc.SupervisorImportCACert,
+		"SupervisorImportLocation":  acc.SupervisorImportLocation,
 	}
 
 	for name, want := range checks {
@@ -128,6 +146,15 @@ func TestAccFromEnv_overrides(t *testing.T) {
 	t.Setenv(OVFUsername, "ovf-user")
 	t.Setenv(OVFPassword, "ovf-pass")
 	t.Setenv(OVFSkipTLSVerify, "true")
+	t.Setenv(SupervisorKubeconfig, "/tmp/supervisor.kubeconfig")
+	t.Setenv(SupervisorNamespace, "ns-override")
+	t.Setenv(SupervisorClass, "class-override")
+	t.Setenv(SupervisorStorageClass, "storage-override")
+	t.Setenv(SupervisorImage, "image-override")
+	t.Setenv(SupervisorPublishLocation, "publish-lib-override")
+	t.Setenv(SupervisorImportURL, "https://artifacts.example.com/image.ovf")
+	t.Setenv(SupervisorImportCACert, "-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----")
+	t.Setenv(SupervisorImportLocation, "import-lib-override")
 
 	acc := AccFromEnv()
 	if acc.VCenterServer != "vc-override.example.com" {
@@ -205,6 +232,33 @@ func TestAccFromEnv_overrides(t *testing.T) {
 	if !acc.OVFSkipTLSVerify {
 		t.Fatalf("OVFSkipTLSVerify: got false, want true")
 	}
+	if acc.SupervisorKubeconfig != "/tmp/supervisor.kubeconfig" {
+		t.Fatalf("SupervisorKubeconfig: got %q", acc.SupervisorKubeconfig)
+	}
+	if acc.SupervisorNamespace != "ns-override" {
+		t.Fatalf("SupervisorNamespace: got %q", acc.SupervisorNamespace)
+	}
+	if acc.SupervisorClass != "class-override" {
+		t.Fatalf("SupervisorClass: got %q", acc.SupervisorClass)
+	}
+	if acc.SupervisorStorageClass != "storage-override" {
+		t.Fatalf("SupervisorStorageClass: got %q", acc.SupervisorStorageClass)
+	}
+	if acc.SupervisorImage != "image-override" {
+		t.Fatalf("SupervisorImage: got %q", acc.SupervisorImage)
+	}
+	if acc.SupervisorPublishLocation != "publish-lib-override" {
+		t.Fatalf("SupervisorPublishLocation: got %q", acc.SupervisorPublishLocation)
+	}
+	if acc.SupervisorImportURL != "https://artifacts.example.com/image.ovf" {
+		t.Fatalf("SupervisorImportURL: got %q", acc.SupervisorImportURL)
+	}
+	if acc.SupervisorImportCACert != "-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----" {
+		t.Fatalf("SupervisorImportCACert: got %q", acc.SupervisorImportCACert)
+	}
+	if acc.SupervisorImportLocation != "import-lib-override" {
+		t.Fatalf("SupervisorImportLocation: got %q", acc.SupervisorImportLocation)
+	}
 }
 
 func clearAccEnv(t *testing.T) {
@@ -240,6 +294,15 @@ func clearAccEnv(t *testing.T) {
 		OVFUsername,
 		OVFPassword,
 		OVFSkipTLSVerify,
+		SupervisorKubeconfig,
+		SupervisorNamespace,
+		SupervisorClass,
+		SupervisorStorageClass,
+		SupervisorImage,
+		SupervisorPublishLocation,
+		SupervisorImportURL,
+		SupervisorImportCACert,
+		SupervisorImportLocation,
 	} {
 		t.Setenv(key, "")
 	}

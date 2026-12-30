@@ -5,6 +5,8 @@
 package acceptance
 
 import (
+	"crypto/rand"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"maps"
@@ -17,6 +19,16 @@ import (
 
 func NewVmName() string {
 	return fmt.Sprintf("acc-test-%s", time.Now().Format("20060102-150405"))
+}
+
+// NewSupervisorSourceName returns a unique source_name of at most 15
+// characters so it passes vsphere-supervisor prepare.
+func NewSupervisorSourceName() string {
+	var b [4]byte
+	if _, err := rand.Read(b[:]); err != nil {
+		return fmt.Sprintf("acc%08x", uint32(time.Now().UnixNano()))
+	}
+	return "acc" + hex.EncodeToString(b[:])
 }
 
 func RenderConfig(builderType string, config map[string]any) string {
