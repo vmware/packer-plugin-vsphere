@@ -14,7 +14,7 @@ require (
 	github.com/vmware-tanzu/vm-operator/api v1.8.7-0.20250406160248-af0c660a6ede
 	github.com/vmware/govmomi v0.56.2
 	github.com/zclconf/go-cty v1.20.1
-	golang.org/x/mobile v0.0.0-20260519152538-35b1249819c3
+	golang.org/x/mobile v0.0.0-20261210021432-8278c22f72ca
 	gopkg.in/yaml.v2 v2.4.0
 	k8s.io/api v0.31.0
 	k8s.io/apimachinery v0.31.0
