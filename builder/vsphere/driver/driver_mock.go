@@ -16,6 +16,10 @@ import (
 
 // Mock provides a mock implementation of the Driver interface for testing.
 type Mock struct {
+	FindDatastoreByName                 map[string]Datastore
+	ContentLibraryPaths                 map[string]string
+	ContentLibraryErrs                  map[string]error
+	ContentLibraryResolveDefault        bool
 	FindDatastoreErr                    error
 	VM                                  VirtualMachine
 	DeployOvfError                      error
@@ -86,6 +90,13 @@ func (d *Mock) FindDatastore(name string, host string) (Datastore, error) {
 	}
 	d.FindDatastoreName = name
 	d.FindDatastoreHost = host
+	if d.FindDatastoreByName != nil {
+		ds, ok := d.FindDatastoreByName[name]
+		if !ok {
+			return nil, fmt.Errorf("error finding datastore with name %s: datastore '%s' not found", name, name)
+		}
+		return ds, nil
+	}
 	return d.DatastoreMock, d.FindDatastoreErr
 }
 
@@ -161,6 +172,15 @@ func (d *Mock) FindContentLibraryItem(libraryId string, name string) (*library.I
 }
 
 func (d *Mock) FindContentLibraryFileDatastorePath(isoPath string) (string, error) {
+	if err, ok := d.ContentLibraryErrs[isoPath]; ok {
+		return isoPath, err
+	}
+	if p, ok := d.ContentLibraryPaths[isoPath]; ok {
+		return p, nil
+	}
+	if d.ContentLibraryResolveDefault {
+		return isoPath, ErrNotContentLibraryPath
+	}
 	return "", nil
 }
 
