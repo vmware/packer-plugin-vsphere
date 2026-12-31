@@ -63,7 +63,7 @@ packer {
   required_version = ">= 1.7.0"
   required_plugins {
     vmware = {
-      version = ">= 2.5.1"
+      version = ">= 2.6.0"
       source  = "github.com/vmware/vsphere"
     }
   }
@@ -87,7 +87,7 @@ Examples:
 2. Install a specific version of the plugin:
 
     ```shell
-    packer plugins install github.com/vmware/vsphere@v2.5.1
+    packer plugins install github.com/vmware/vsphere@v2.6.0
     ```
 
 ### Using the Source
