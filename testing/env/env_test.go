@@ -41,6 +41,7 @@ func TestAccFromEnv_defaults(t *testing.T) {
 		"Network":                   DefaultNetwork,
 		"Template":                  DefaultTemplate,
 		"ISOPath":                   DefaultISOPath,
+		"NetworkBootURL":            DefaultNetworkBootURL,
 		"ContentLibrary":            DefaultContentLibrary,
 		"ContentLibraryVMTX":        DefaultContentLibraryVMTX,
 		"ContentLibraryOVF":         DefaultContentLibraryOVF,
@@ -82,6 +83,7 @@ func TestAccFromEnv_defaults(t *testing.T) {
 		"Network":                   acc.Network,
 		"Template":                  acc.Template,
 		"ISOPath":                   acc.ISOPath,
+		"NetworkBootURL":            acc.NetworkBootURL,
 		"ContentLibrary":            acc.ContentLibrary,
 		"ContentLibraryVMTX":        acc.ContentLibraryVMTX,
 		"ContentLibraryOVF":         acc.ContentLibraryOVF,
@@ -134,6 +136,7 @@ func TestAccFromEnv_overrides(t *testing.T) {
 	t.Setenv(ContentLibraryVMTX, "vmtx-override")
 	t.Setenv(ContentLibraryOVF, "ovf-override")
 	t.Setenv(ISOPath, "[ds-override] ISO/custom.iso")
+	t.Setenv(NetworkBootURL, "http://boot.example.com/override.efi")
 	t.Setenv(TagCategory, "cat-override")
 	t.Setenv(TagA, "tag-blue-override")
 	t.Setenv(TagB, "tag-red-override")
@@ -192,6 +195,9 @@ func TestAccFromEnv_overrides(t *testing.T) {
 	}
 	if acc.ISOPath != "[ds-override] ISO/custom.iso" {
 		t.Fatalf("ISOPath: got %q", acc.ISOPath)
+	}
+	if acc.NetworkBootURL != "http://boot.example.com/override.efi" {
+		t.Fatalf("NetworkBootURL: got %q", acc.NetworkBootURL)
 	}
 	if acc.TagCategory != "cat-override" {
 		t.Fatalf("TagCategory: got %q", acc.TagCategory)
@@ -279,6 +285,7 @@ func clearAccEnv(t *testing.T) {
 		Network,
 		Template,
 		ISOPath,
+		NetworkBootURL,
 		ContentLibrary,
 		ContentLibraryVMTX,
 		ContentLibraryOVF,

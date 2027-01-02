@@ -172,3 +172,112 @@ func TestISOConfig_ISOChecksum(t *testing.T) {
 		})
 	}
 }
+
+func TestISOConfig_NetworkBoot(t *testing.T) {
+	tc := []struct {
+		name     string
+		extra    map[string]any
+		wantErr  string
+		wantWarn string
+		wantURL  string
+	}{
+		{
+			name:    "http",
+			extra:   map[string]any{"firmware": "efi", "network_boot": map[string]any{"url": "http://boot.example.com/EFI/BOOT/grubx64.efi"}},
+			wantURL: "http://boot.example.com/EFI/BOOT/grubx64.efi",
+		},
+		{
+			name: "packer http server variables are kept for run time",
+			extra: map[string]any{
+				"firmware":       "efi",
+				"http_directory": "http",
+				"network_boot":   map[string]any{"url": "http://{{ .HTTPIP }}:{{ .HTTPPort }}/EFI/BOOT/grubx64.efi"},
+			},
+			wantURL: "http://{{ .HTTPIP }}:{{ .HTTPPort }}/EFI/BOOT/grubx64.efi",
+		},
+		{
+			name: "http content also enables the packer http server",
+			extra: map[string]any{
+				"firmware":     "efi",
+				"http_content": map[string]any{"/ks.cfg": "x"},
+				"network_boot": map[string]any{"url": "http://{{ .HTTPIP }}:{{ .HTTPPort }}/a.efi"},
+			},
+		},
+		{
+			name:    "variables without an http server",
+			extra:   map[string]any{"firmware": "efi", "network_boot": map[string]any{"url": "http://{{ .HTTPIP }}:{{ .HTTPPort }}/a.efi"}},
+			wantErr: "http_directory",
+		},
+		{
+			name:    "bios firmware",
+			extra:   map[string]any{"network_boot": map[string]any{"url": "http://boot.example.com/a.efi"}},
+			wantErr: `requires firmware "efi"`,
+		},
+		{
+			name:    "missing url",
+			extra:   map[string]any{"firmware": "efi", "network_boot": map[string]any{}},
+			wantErr: `"url" is required`,
+		},
+		{
+			name: "conflicting configuration parameter",
+			extra: map[string]any{
+				"firmware":                 "efi",
+				"configuration_parameters": map[string]any{"networkBootUri": "http://x/a.efi"},
+				"network_boot":             map[string]any{"url": "http://boot.example.com/a.efi"},
+			},
+			wantErr: `"networkBootUri" is set by "network_boot"`,
+		},
+		{
+			name:     "boot order without ethernet",
+			extra:    map[string]any{"firmware": "efi", "boot_order": "disk,cdrom", "network_boot": map[string]any{"url": "http://boot.example.com/a.efi"}},
+			wantWarn: `does not include "ethernet"`,
+		},
+		{
+			name:  "no network boot block changes nothing",
+			extra: map[string]any{"firmware": "efi"},
+		},
+	}
+	for _, tt := range tc {
+		t.Run(tt.name, func(t *testing.T) {
+			raw := minimalISOConfig()
+			for k, v := range tt.extra {
+				raw[k] = v
+			}
+			c := new(Config)
+			warns, err := c.Prepare(raw)
+			if tt.wantErr != "" {
+				if err == nil || !strings.Contains(err.Error(), tt.wantErr) {
+					t.Fatalf("expected an error containing %q, got %v", tt.wantErr, err)
+				}
+				return
+			}
+			if err != nil {
+				t.Fatalf("unexpected error: %s", err)
+			}
+			if tt.wantWarn != "" {
+				found := false
+				for _, w := range warns {
+					found = found || strings.Contains(w, tt.wantWarn)
+				}
+				if !found {
+					t.Fatalf("expected a warning containing %q, got %v", tt.wantWarn, warns)
+				}
+			}
+			if _, hasBlock := tt.extra["network_boot"]; !hasBlock {
+				if c.NetworkBoot != nil {
+					t.Fatal("expected no network boot configuration")
+				}
+				return
+			}
+			if c.NetworkBoot == nil {
+				t.Fatal("expected the network boot configuration")
+			}
+			if c.NetworkBoot.Protocol != "httpv4" {
+				t.Fatalf("expected the default protocol, got %q", c.NetworkBoot.Protocol)
+			}
+			if tt.wantURL != "" && c.NetworkBoot.URL != tt.wantURL {
+				t.Fatalf("expected url %q, got %q", tt.wantURL, c.NetworkBoot.URL)
+			}
+		})
+	}
+}

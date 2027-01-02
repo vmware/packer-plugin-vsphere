@@ -20,6 +20,7 @@ import (
 	"github.com/hashicorp/packer-plugin-sdk/acctest"
 	"github.com/vmware/govmomi/vapi/tags"
 	"github.com/vmware/govmomi/vim25/types"
+	"github.com/vmware/packer-plugin-vsphere/builder/vsphere/common"
 	"github.com/vmware/packer-plugin-vsphere/builder/vsphere/driver"
 	"github.com/vmware/packer-plugin-vsphere/testing/acceptance"
 	"github.com/vmware/packer-plugin-vsphere/testing/env"
@@ -895,6 +896,80 @@ func checkMatrixH(vmName, libraryName, itemName, exportDir string) error {
 	for _, section := range []string{"ProductSection", "ovf:Property", "user-data"} {
 		if strings.Contains(string(descriptor), section) {
 			return fmt.Errorf("exported OVF descriptor contains %q", section)
+		}
+	}
+	return nil
+}
+
+// ---------------------------------------------------------------------------
+// Network Boot — EFI HTTP Boot without an ISO
+// ---------------------------------------------------------------------------
+
+// TestAccISOBuilder_NetworkBoot builds a virtual machine that starts from an
+// EFI boot loader served over HTTP. It is skipped unless VSPHERE_NETWORK_BOOT_URL
+// is set. The boot loader must install an operating system unattended and power
+// off the virtual machine. It requires ESX 8.0.3 or later.
+func TestAccISOBuilder_NetworkBoot(t *testing.T) {
+	acceptance.RequireAcceptance(t)
+	acc := env.AccFromEnv()
+	if acc.NetworkBootURL == "" {
+		t.Skipf("%s is not set", env.NetworkBootURL)
+	}
+
+	config := alpineExampleConfig()
+	for _, key := range []string{"iso_paths", "floppy_files", "boot_wait", "boot_command", "ssh_username", "ssh_password", "disk_controller_type"} {
+		delete(config, key)
+	}
+	config["guest_os_type"] = "rhel9_64Guest"
+	config["vm_version"] = 21
+	config["CPUs"] = 2
+	config["RAM"] = 4096
+	config["firmware"] = "efi"
+	config["storage"] = map[string]any{
+		"disk_size":             20480,
+		"disk_thin_provisioned": true,
+	}
+	config["communicator"] = "none"
+	config["shutdown_timeout"] = "60m"
+	config["network_boot"] = map[string]any{
+		"url": acc.NetworkBootURL,
+	}
+
+	vmName := config["vm_name"].(string)
+	testCase := &acctest.PluginTestCase{
+		Name:     "vsphere-iso-network-boot",
+		Template: acceptance.RenderConfig("vsphere-iso", config),
+		Teardown: func() error {
+			return teardownVM(vmName)
+		},
+		Check: func(buildCommand *exec.Cmd, logfile string) error {
+			if err := checkBuildSucceeded(buildCommand, logfile); err != nil {
+				return err
+			}
+			return checkNetworkBootRemoved(vmName)
+		},
+	}
+	acctest.TestPlugin(t, testCase)
+}
+
+// checkNetworkBootRemoved verifies that the build removed every network boot
+// setting from the virtual machine, so that it is not captured in a template.
+func checkNetworkBootRemoved(vmName string) error {
+	d, err := acceptance.TestConn()
+	if err != nil {
+		return fmt.Errorf("cannot connect %v", err)
+	}
+	vm, err := d.FindVM(vmName)
+	if err != nil {
+		return fmt.Errorf("cannot find VM: %v", err)
+	}
+	got, err := vm.GetExtraConfig(common.NetworkBootKeys()...)
+	if err != nil {
+		return fmt.Errorf("cannot read advanced settings: %v", err)
+	}
+	for key, value := range got {
+		if value != "" {
+			return fmt.Errorf("network boot setting %q is still set to %q", key, value)
 		}
 	}
 	return nil

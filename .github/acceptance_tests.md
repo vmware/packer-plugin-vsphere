@@ -75,6 +75,7 @@ task testacc-datasource TESTACC_DATASOURCE_RUN=TestAccDatasourceNetwork
 | `VSPHERE_NETWORK`             | `VM Network`                                                       | vSphere Standard or Distrbuted Port Group             |
 | `VSPHERE_TEMPLATE`            | `alpine-vm-template`                                               | Inventory VM Template                                 |
 | `VSPHERE_ISO_PATH`            | `[iso] iso/linux/alpine/3/amd64/alpine-standard-3.23.4-x86_64.iso` | Datastore ISO path for Alpine ISO                     |
+| `VSPHERE_NETWORK_BOOT_URL`    | _(unset)_                                                          | EFI boot loader URL for the `network_boot` test. The boot loader must install an OS that powers off the VM. Unset skips the test |
 | `VSPHERE_CONTENT_LIBRARY`     | `lib01`                                                            | Content Library Name                                  |
 | `VSPHERE_CL_VMTX_ITEM`        | `alpine-vm-template`                                               | VM Template Content Library Item                      |
 | `VSPHERE_CL_OVF_ITEM`         | `alpine-ovf-template`                                              | OVF Template Content Library Item                     |

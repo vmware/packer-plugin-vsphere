@@ -31,6 +31,17 @@ type VirtualMachineMock struct {
 	ReconfigureSpec   types.VirtualMachineConfigSpec
 	ReconfigureError  error
 
+	// ExtraConfig emulates the advanced settings of the virtual machine.
+	// AddConfigParams and Reconfigure update it; an empty value removes a key,
+	// as vSphere does.
+	ExtraConfig          map[string]string
+	AddConfigParamsCalls []map[string]string
+	AddConfigParamsErr   error
+	GetExtraConfigErr    error
+	DropExtraConfigKeys  map[string]bool // keys that are never stored, to emulate ignored settings
+	HostVersionReturn    string
+	HostVersionErr       error
+
 	FindSATAControllerCalled bool
 	FindSATAControllerErr    error
 
@@ -173,6 +184,13 @@ func (vm *VirtualMachineMock) Reconfigure(confSpec types.VirtualMachineConfigSpe
 	if vm.ReconfigureError != nil {
 		return vm.ReconfigureError
 	}
+	for _, o := range confSpec.ExtraConfig {
+		if ov := o.GetOptionValue(); ov != nil {
+			if s, ok := ov.Value.(string); ok {
+				vm.setExtraConfig(ov.Key, s)
+			}
+		}
+	}
 	return nil
 }
 
@@ -277,7 +295,55 @@ func (vm *VirtualMachineMock) addDevice(device types.BaseVirtualDevice) error {
 }
 
 func (vm *VirtualMachineMock) AddConfigParams(params map[string]string, info *types.ToolsConfigInfo) error {
+	cp := make(map[string]string, len(params))
+	for k, v := range params {
+		cp[k] = v
+	}
+	vm.AddConfigParamsCalls = append(vm.AddConfigParamsCalls, cp)
+	if vm.AddConfigParamsErr != nil {
+		return vm.AddConfigParamsErr
+	}
+	for k, v := range params {
+		vm.setExtraConfig(k, v)
+	}
 	return nil
+}
+
+func (vm *VirtualMachineMock) setExtraConfig(key, value string) {
+	if vm.DropExtraConfigKeys[key] {
+		return
+	}
+	if vm.ExtraConfig == nil {
+		vm.ExtraConfig = make(map[string]string)
+	}
+	if value == "" {
+		delete(vm.ExtraConfig, key)
+		return
+	}
+	vm.ExtraConfig[key] = value
+}
+
+func (vm *VirtualMachineMock) GetExtraConfig(keys ...string) (map[string]string, error) {
+	if vm.GetExtraConfigErr != nil {
+		return nil, vm.GetExtraConfigErr
+	}
+	result := make(map[string]string)
+	for k, v := range vm.ExtraConfig {
+		if len(keys) == 0 {
+			result[k] = v
+			continue
+		}
+		for _, want := range keys {
+			if want == k {
+				result[k] = v
+			}
+		}
+	}
+	return result, nil
+}
+
+func (vm *VirtualMachineMock) HostVersion() (string, error) {
+	return vm.HostVersionReturn, vm.HostVersionErr
 }
 
 func (vm *VirtualMachineMock) AddFlag(ctx context.Context, info *types.VirtualMachineFlagInfo) error {

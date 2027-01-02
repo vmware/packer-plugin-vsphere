@@ -168,10 +168,22 @@ func (b *Builder) Run(ctx context.Context, ui packersdk.Ui, hook packersdk.Hook)
 		)
 	}
 
+	var defaultBootOrder []string
+	if b.config.NetworkBoot != nil {
+		steps = append(steps, &common.StepNetworkBoot{
+			Config:                     b.config.NetworkBoot,
+			Datastore:                  b.config.Datastore,
+			Host:                       b.config.Host,
+			SetHostForDatastoreUploads: b.config.SetHostForDatastoreUploads,
+		})
+		defaultBootOrder = []string{"disk", "ethernet"}
+	}
+
 	steps = append(steps,
 		&common.StepRun{
-			Config:   &b.config.RunConfig,
-			SetOrder: true,
+			Config:       &b.config.RunConfig,
+			SetOrder:     true,
+			DefaultOrder: defaultBootOrder,
 		},
 		&common.StepBootCommand{
 			Config: &b.config.BootConfig,
@@ -200,6 +212,17 @@ func (b *Builder) Run(ctx context.Context, ui packersdk.Ui, hook packersdk.Hook)
 		&common.StepShutdown{
 			Config: &b.config.ShutdownConfig,
 		},
+	)
+
+	if b.config.NetworkBoot != nil {
+		steps = append(steps, &common.StepRemoveNetworkBoot{
+			Config:    b.config.NetworkBoot,
+			Datastore: b.config.Datastore,
+			Host:      b.config.Host,
+		})
+	}
+
+	steps = append(steps,
 		&common.StepRemoveFloppy{
 			Datastore: b.config.Datastore,
 			Host:      b.config.Host,

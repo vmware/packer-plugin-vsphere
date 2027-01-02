@@ -8,7 +8,6 @@ package common
 import (
 	"context"
 	"fmt"
-	"log"
 	"net"
 	"time"
 
@@ -72,57 +71,19 @@ func (s *StepBootCommand) Run(ctx context.Context, state multistep.StateBag) mul
 		pauseFn = state.Get("pauseFn").(multistep.DebugPauseFn)
 	}
 
-	var ip string
-	var err error
-	port, ok := state.Get("http_port").(int)
-	if !ok {
-		ui.Error("error retrieving 'http_port' from state")
+	ip, port, err := httpServerAddress(state)
+	if err != nil {
+		if errors.Is(err, errHTTPPortNotInState) {
+			ui.Error(err.Error())
+			return multistep.ActionHalt
+		}
+		state.Put("error", err)
+		ui.Errorf("%s", err)
 		return multistep.ActionHalt
 	}
 
 	// If the port is set, we will use the HTTP server to serve the boot command.
 	if port > 0 {
-
-		keys := []string{"http_bind_address", "http_interface", "http_ip"}
-		for _, stateKey := range keys {
-			value, ok := state.Get(stateKey).(string)
-			if !ok || value == "" {
-				continue
-			}
-
-			switch stateKey {
-			case "http_bind_address":
-				ip = value
-				log.Printf("Using IP address %s from %s.", ip, stateKey)
-			case "http_interface":
-				ip, err = hostIP(value)
-				if err != nil {
-					err := fmt.Errorf("error using interface %s: %s", value, err)
-					state.Put("error", err)
-					ui.Errorf("%s", err)
-					return multistep.ActionHalt
-				}
-				log.Printf("Using IP address %s from %s %s.", ip, stateKey, value)
-			case "http_ip":
-				if err := ValidateHTTPAddress(value); err != nil {
-					err := fmt.Errorf("error using IP address %s: %s", value, err)
-					state.Put("error", err)
-					ui.Errorf("%s", err)
-					return multistep.ActionHalt
-				}
-				ip = value
-				log.Printf("Using IP address %s from %s.", ip, stateKey)
-			}
-		}
-
-		// Check if the IP address was determined.
-		if ip == "" {
-			err := fmt.Errorf("error determining IP address")
-			state.Put("error", err)
-			ui.Errorf("%s", err)
-			return multistep.ActionHalt
-		}
-
 		s.Ctx.Data = &bootCommandTemplateData{
 			ip,
 			port,

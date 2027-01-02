@@ -62,6 +62,8 @@ type VirtualMachine interface {
 	RemoveDevice(keepFiles bool, device ...types.BaseVirtualDevice) error
 	addDevice(device types.BaseVirtualDevice) error
 	AddConfigParams(params map[string]string, info *types.ToolsConfigInfo) error
+	GetExtraConfig(keys ...string) (map[string]string, error)
+	HostVersion() (string, error)
 	AddFlag(ctx context.Context, info *types.VirtualMachineFlagInfo) error
 	Export() (*nfc.Lease, error)
 	CreateDescriptor(m *ovf.Manager, cdp types.OvfCreateDescriptorParams) (*types.OvfCreateDescriptorResult, error)
@@ -1532,6 +1534,63 @@ func (vm *VirtualMachineDriver) addDevice(device types.BaseVirtualDevice) error 
 
 	_, err = task.WaitForResult(vm.driver.Ctx, nil)
 	return err
+}
+
+// GetExtraConfig returns the values of the requested advanced settings
+// (`extraConfig`) of the virtual machine. Keys that are not set are absent
+// from the result. If no keys are given, all settings are returned.
+func (vm *VirtualMachineDriver) GetExtraConfig(keys ...string) (map[string]string, error) {
+	info, err := vm.Info("config.extraConfig")
+	if err != nil {
+		return nil, fmt.Errorf("error retrieving advanced settings: %w", err)
+	}
+
+	want := make(map[string]struct{}, len(keys))
+	for _, k := range keys {
+		want[k] = struct{}{}
+	}
+
+	result := make(map[string]string)
+	if info.Config == nil {
+		return result, nil
+	}
+	for _, opt := range info.Config.ExtraConfig {
+		ov := opt.GetOptionValue()
+		if ov == nil {
+			continue
+		}
+		if _, ok := want[ov.Key]; len(want) > 0 && !ok {
+			continue
+		}
+		if s, ok := ov.Value.(string); ok {
+			result[ov.Key] = s
+		} else {
+			result[ov.Key] = fmt.Sprint(ov.Value)
+		}
+	}
+	return result, nil
+}
+
+// HostVersion returns the ESXi version of the host the virtual machine is
+// registered on, such as "8.0.3".
+func (vm *VirtualMachineDriver) HostVersion() (string, error) {
+	info, err := vm.Info("runtime.host")
+	if err != nil {
+		return "", fmt.Errorf("error retrieving host of virtual machine: %w", err)
+	}
+	if info.Runtime.Host == nil {
+		return "", errors.New("virtual machine is not registered on a host")
+	}
+
+	host := object.NewHostSystem(vm.driver.Client.Client, *info.Runtime.Host)
+	var hs mo.HostSystem
+	if err := host.Properties(vm.driver.Ctx, host.Reference(), []string{"config.product.version"}, &hs); err != nil {
+		return "", fmt.Errorf("error retrieving host version: %w", err)
+	}
+	if hs.Config == nil || hs.Config.Product.Version == "" {
+		return "", errors.New("host version is not available")
+	}
+	return hs.Config.Product.Version, nil
 }
 
 // AddConfigParams adds configuration parameters to the virtual machine.

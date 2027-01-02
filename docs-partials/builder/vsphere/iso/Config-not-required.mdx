@@ -22,6 +22,11 @@
   [content library destination configuration](#content-library-destination-configuration)
   is specified. If set, `convert_to_template` must be set to `false`.
 
+- `network_boot` (\*common.NetworkBootConfig) - Boot the virtual machine firmware from an HTTP or HTTPS URL instead of an
+  ISO image. Refer to the [network boot configuration](#network-boot-configuration)
+  section. Requires `firmware` to be `efi` or `efi-secure` and vSphere 8.0 Update 3
+  (ESXi 8.0.3) or later.
+
 - `local_cache_overwrite` (bool) - Overwrite files in the local cache if they already exist.
   Defaults to `false`.
 

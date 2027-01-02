@@ -32,6 +32,9 @@ type RunConfig struct {
 type StepRun struct {
 	Config   *RunConfig
 	SetOrder bool
+	// DefaultOrder is the temporary boot order used when `SetOrder` is true and
+	// no boot order is configured. If empty, `disk,cdrom` is used.
+	DefaultOrder []string
 }
 
 func (s *StepRun) Run(_ context.Context, state multistep.StateBag) multistep.StepAction {
@@ -48,7 +51,11 @@ func (s *StepRun) Run(_ context.Context, state multistep.StateBag) multistep.Ste
 	} else {
 		if s.SetOrder {
 			ui.Say("Setting temporary boot order...")
-			if err := vm.SetBootOrder([]string{"disk", "cdrom"}); err != nil {
+			order := []string{"disk", "cdrom"}
+			if len(s.DefaultOrder) > 0 {
+				order = s.DefaultOrder
+			}
+			if err := vm.SetBootOrder(order); err != nil {
 				state.Put("error", err)
 				return multistep.ActionHalt
 			}

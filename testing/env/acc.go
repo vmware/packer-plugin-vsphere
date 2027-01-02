@@ -22,6 +22,7 @@ type AccConfig struct {
 	Network            string
 	Template           string
 	ISOPath            string
+	NetworkBootURL     string
 	ContentLibrary     string
 	ContentLibraryVMTX string
 	ContentLibraryOVF  string
@@ -68,6 +69,7 @@ func AccFromEnv() AccConfig {
 		Network:            GetenvOrDefault(Network, DefaultNetwork),
 		Template:           GetenvOrDefault(Template, DefaultTemplate),
 		ISOPath:            GetenvOrDefault(ISOPath, DefaultISOPath),
+		NetworkBootURL:     GetenvOrDefault(NetworkBootURL, DefaultNetworkBootURL),
 		ContentLibrary:     GetenvOrDefault(ContentLibrary, DefaultContentLibrary),
 		ContentLibraryVMTX: GetenvOrDefault(ContentLibraryVMTX, DefaultContentLibraryVMTX),
 		ContentLibraryOVF:  GetenvOrDefault(ContentLibraryOVF, DefaultContentLibraryOVF),

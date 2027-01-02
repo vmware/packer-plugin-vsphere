@@ -1,0 +1,25 @@
+<!-- Code generated from the comments of the NetworkBootConfig struct in builder/vsphere/common/network_boot_config.go; DO NOT EDIT MANUALLY -->
+
+- `protocol` (string) - The network protocol to use: `httpv4` or `httpv6`.
+  Defaults to `httpv4`.
+
+- `ca_certificate` (string) - The CA certificate the firmware uses to verify an `https` server. Required
+  when `url` uses `https`, and not allowed with `http`.
+  
+  ~> **Experimental:** `https` support is experimental and limited. The
+  firmware can download the boot loader over `https`, but the boot loader
+  that ships with most distributions, such as the GRUB of RHEL-family
+  distributions, cannot continue over `https`. See the limitations in the
+  Network Boot Configuration section.
+  
+  Specify either the path to a local file containing one X.509 certificate
+  in PEM or DER format, or a path to an existing DER file on a datastore,
+  such as `[datastore] certs/boot-ca.der`. A local file is uploaded to the
+  virtual machine folder for the build and deleted after the build.
+  A file on a datastore is never deleted.
+  
+  ~> **Note:** The firmware trusting the CA does not make the operating
+  system installer trust it. Downloads by the installer, such as the
+  kickstart file or packages, are separate connections.
+
+<!-- End of code generated from the comments of the NetworkBootConfig struct in builder/vsphere/common/network_boot_config.go; -->

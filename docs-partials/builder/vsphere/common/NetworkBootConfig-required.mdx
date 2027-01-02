@@ -1,0 +1,21 @@
+<!-- Code generated from the comments of the NetworkBootConfig struct in builder/vsphere/common/network_boot_config.go; DO NOT EDIT MANUALLY -->
+
+- `url` (string) - The URL of the EFI boot loader to boot from, using `http` or `https`.
+  The URL must not include a username or password. To use the HTTP server
+  that Packer starts (`http_directory` or `http_content`), use the
+  `{{ .HTTPIP }}` and `{{ .HTTPPort }}` template variables, for example
+  `http://{{ .HTTPIP }}:{{ .HTTPPort }}/EFI/BOOT/grubx64.efi`. Do not add
+  brackets around `{{ .HTTPIP }}`; they are added for IPv6 addresses.
+  
+  -> **Note:** Do not put secrets in the URL. It is stored in the virtual
+  machine's advanced settings until the build removes it. Packer does not
+  print the query string or fragment.
+  
+  -> **Note:** The boot loader must be able to continue the boot on its
+  own. For RHEL-family distributions, use `grubx64.efi`, not the shim
+  (`BOOTX64.EFI`).
+  
+  ~> **Experimental:** `https` is experimental and limited. Use `http` unless
+  your boot loader supports TLS.
+
+<!-- End of code generated from the comments of the NetworkBootConfig struct in builder/vsphere/common/network_boot_config.go; -->

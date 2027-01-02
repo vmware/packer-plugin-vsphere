@@ -486,3 +486,76 @@ func TestVirtualMachineDriver_CloneWithMacAddress(t *testing.T) {
 		t.Fatalf("unexpected result: expected '%s', but returned '%s'", newMacAddress, network.MacAddress)
 	}
 }
+
+func TestVirtualMachineDriver_GetExtraConfig(t *testing.T) {
+	sim := mustVPXSimulator(t)
+	vm, _ := mustPreCreatedVM(t, sim)
+
+	if err := vm.AddConfigParams(map[string]string{
+		"networkBootProtocol": "httpv4",
+		"networkBootUri":      "http://boot.example.com/a.efi",
+		"unrelated.key":       "x",
+	}, nil); err != nil {
+		t.Fatalf("unexpected error: '%s'", err)
+	}
+
+	got, err := vm.GetExtraConfig("networkBootProtocol", "networkBootUri", "not.set")
+	if err != nil {
+		t.Fatalf("unexpected error: '%s'", err)
+	}
+	if len(got) != 2 || got["networkBootProtocol"] != "httpv4" || got["networkBootUri"] != "http://boot.example.com/a.efi" {
+		t.Fatalf("unexpected settings: %v", got)
+	}
+	if _, ok := got["not.set"]; ok {
+		t.Fatal("expected a key that is not set to be absent")
+	}
+	if _, ok := got["unrelated.key"]; ok {
+		t.Fatal("expected only the requested keys")
+	}
+
+	all, err := vm.GetExtraConfig()
+	if err != nil {
+		t.Fatalf("unexpected error: '%s'", err)
+	}
+	if all["unrelated.key"] != "x" {
+		t.Fatalf("expected all settings when no keys are given: %v", all)
+	}
+}
+
+func TestVirtualMachineDriver_GetExtraConfigAfterClearingWithEmptyValue(t *testing.T) {
+	sim := mustVPXSimulator(t)
+	vm, _ := mustPreCreatedVM(t, sim)
+
+	if err := vm.AddConfigParams(map[string]string{"networkBootUri": "http://boot.example.com/a.efi"}, nil); err != nil {
+		t.Fatalf("unexpected error: '%s'", err)
+	}
+	spec := types.VirtualMachineConfigSpec{
+		ExtraConfig: []types.BaseOptionValue{&types.OptionValue{Key: "networkBootUri", Value: ""}},
+	}
+	if err := vm.Reconfigure(spec); err != nil {
+		t.Fatalf("unexpected error: '%s'", err)
+	}
+
+	got, err := vm.GetExtraConfig("networkBootUri")
+	if err != nil {
+		t.Fatalf("unexpected error: '%s'", err)
+	}
+	// The real vCenter removes the key; the simulator may keep it with an
+	// empty value. Either way it must not report the old value.
+	if v := got["networkBootUri"]; v != "" {
+		t.Fatalf("expected the setting to be cleared, got %q", v)
+	}
+}
+
+func TestVirtualMachineDriver_HostVersion(t *testing.T) {
+	sim := mustVPXSimulator(t)
+	vm, _ := mustPreCreatedVM(t, sim)
+
+	version, err := vm.HostVersion()
+	if err != nil {
+		t.Fatalf("unexpected error: '%s'", err)
+	}
+	if version == "" {
+		t.Fatal("expected a host version")
+	}
+}

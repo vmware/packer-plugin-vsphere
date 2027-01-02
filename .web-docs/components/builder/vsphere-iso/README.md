@@ -196,6 +196,11 @@ wget http://{{ .HTTPIP }}:{{ .HTTPPort }}/foo/bar/preseed.cfg
   [content library destination configuration](#content-library-destination-configuration)
   is specified. If set, `convert_to_template` must be set to `false`.
 
+- `network_boot` (\*common.NetworkBootConfig) - Boot the virtual machine firmware from an HTTP or HTTPS URL instead of an
+  ISO image. Refer to the [network boot configuration](#network-boot-configuration)
+  section. Requires `firmware` to be `efi` or `efi-secure` and vSphere 8.0 Update 3
+  (ESXi 8.0.3) or later.
+
 - `local_cache_overwrite` (bool) - Overwrite files in the local cache if they already exist.
   Defaults to `false`.
 
@@ -1287,6 +1292,234 @@ JSON Example:
   is not specified, it is assumed the installer will start itself.
 
 <!-- End of code generated from the comments of the BootConfig struct in bootcommand/config.go; -->
+
+
+### Network Boot Configuration
+
+-> **Experimental:** `network_boot` is an experimental feature. Its configuration, behavior, and
+supported guest operating systems may change in a future release, and it is not covered by
+compatibility guarantees. Packer prints a warning when it is used, including during
+`packer validate` and in the build log.
+
+<!-- Code generated from the comments of the NetworkBootConfig struct in builder/vsphere/common/network_boot_config.go; DO NOT EDIT MANUALLY -->
+
+NetworkBootConfig is the configuration to boot the virtual machine firmware
+from an HTTP or HTTPS URL instead of an ISO image.
+
+-> **Experimental:** `network_boot` is an experimental feature. Its
+configuration, behavior, and supported guest operating systems may change in
+a future release, and it is not covered by compatibility guarantees. Packer
+prints a warning when it is used.
+
+<!-- End of code generated from the comments of the NetworkBootConfig struct in builder/vsphere/common/network_boot_config.go; -->
+
+
+Network boot starts the virtual machine firmware from a URL instead of an ISO image, so no
+`iso_url`, `iso_paths`, or `boot_command` is needed.
+
+-> **Note:** Network boot requires vSphere 8.0 Update 3 (ESX 8.0.3) or later, and `firmware` set to
+`efi`. If the virtual machine can be powered on by a different host, for example by
+DRS, every eligible host must be ESX 8.0.3 or later.
+
+HCL Example with the HTTP server that Packer starts:
+
+```hcl
+source "vsphere-iso" "example" {
+  # ... other configuration ...
+  firmware = "efi"
+
+  network_boot {
+    url = "http://{{ .HTTPIP }}:{{ .HTTPPort }}/rhel9/EFI/BOOT/grubx64.efi"
+  }
+
+  http_directory = "http"
+  http_ip        = "192.168.1.10"
+  http_port_min  = 8080
+  http_port_max  = 8080
+  # ... other configuration ...
+}
+```
+
+HCL Example with an HTTPS web server (experimental, see the limitations in [HTTPS (Experimental)](#https-experimental)):
+
+```hcl
+source "vsphere-iso" "example" {
+  # ... other configuration ...
+  firmware = "efi"
+
+  network_boot {
+    url            = "https://boot.example.com/rhel9/EFI/BOOT/grubx64.efi"
+    ca_certificate = "certs/boot-ca.pem"
+  }
+  # ... other configuration ...
+}
+```
+
+Before you build:
+
+- The virtual machine network must provide an address to the firmware (DHCP for `httpv4`), and the
+  web server must be reachable from that network.
+- The web server must serve the EFI boot loader, its `grub.cfg`, the kernel, the initial RAM disk,
+  and the installer files. See the example in `examples/builder/vsphere-iso/rhel-network-boot`.
+
+The build:
+
+- Sets the `networkBootProtocol` and `networkBootUri` advanced settings on the virtual machine, and
+  for `https` the `uefi.tls.CaCertificateDefault.present` and `uefi.tls.CaCertificateDefault.file0`
+  settings. It reads the settings back and stops with an error if any setting is not applied.
+- Uses `disk,ethernet` as the temporary boot order, unless `boot_order` is set. The blank disk is
+  skipped, so the virtual machine boots from the network.
+- After the virtual machine shuts down, removes the settings from the virtual machine, and deletes
+  the CA certificate if the build uploaded it, before any snapshot, template conversion, export, or
+  content library import. A certificate that you specify as a datastore path is never deleted.
+- Does not allow the settings it manages, `networkBootProtocol`, `networkBootUri`,
+  `uefi.tls.CaCertificateDefault.present`, and `uefi.tls.CaCertificateDefault.file0`, in
+  `configuration_parameters`.
+
+~> **Note:** The boot file must be able to continue the boot on its own. For RHEL-family
+distributions, use `grubx64.efi`. The shim (`BOOTX64.EFI`) does not continue the boot when it is
+loaded over UEFI HTTP boot. The `grub.cfg` next to `grubx64.efi` provides the kernel, the initial
+RAM disk, and the installer options, so keep the repository (`inst.repo`) and the kickstart
+(`inst.ks`) on `http`.
+
+~> **Note:** A kickstart file on a CD created by `cd_content` is also supported by the installer, but
+a CD created on macOS with `hdiutil` was not detected by the installer in testing. Provide the
+kickstart file over HTTP if that is the case.
+
+-> **Note:** Use absolute paths, such as `/rhel9/images/pxeboot/vmlinuz`, in `grub.cfg` for the
+kernel and the initial RAM disk. The HTTP server that Packer starts was verified for the boot
+loader, the kernel, and the initial RAM disk; a web server you run yourself was verified for the
+complete installation.
+
+-> **Note:** Network boots download large files and can be slow. Set `shutdown_timeout` to allow
+enough time for the operating system installer to finish and power off the virtual machine.
+
+-> **Note:** GRUB looks for `grub.cfg` in a different place depending on the distribution. Rocky
+Linux, AlmaLinux, Oracle Linux, CentOS Stream, and Fedora read it next to the EFI file (for
+example `/boot/grub.cfg` for `/boot/grubx64.efi`). Ubuntu reads `/grub.cfg` at the root of the web
+server. If the virtual machine stops at a `grub>` prompt, check the web server log for the path
+that GRUB requested and serve the file there.
+
+#### Tested Guest Operating Systems
+
+Tested with ESX 8.0.3, `firmware = "efi"`, and `http`, with a web server in the same network as the
+virtual machine:
+
+| Guest operating system | Result |
+|---|---|
+| Rocky Linux 8.10, 9.9, 10.3 | Unattended install verified |
+| AlmaLinux 10.3 | Unattended install verified |
+| Oracle Linux 9 | Unattended install verified |
+| CentOS Stream 10 | Unattended install verified |
+| Fedora 45 | Unattended install verified |
+| Debian 13 | Unattended install verified. Use the Debian netboot kernel and initial RAM disk, not the ones on the netinst ISO, and a package mirror. |
+| Photon OS 5.0 | Unattended install verified. Add `insecure_installation=1` for an HTTP kickstart. |
+| Ubuntu 26.04 | Unattended install verified. With the `url=` kernel argument, the installer downloads the ISO into memory, so use at least 16 GB of RAM; 8 GB was not enough. Serve `user-data`, `meta-data`, and `vendor-data` files, and use a valid password hash. |
+
+#### Secure Boot
+
+-> **Note:** Network boot requires `firmware = "efi"`. Secure Boot (`firmware = "efi-secure"`) is
+rejected: in testing, the virtual machine firmware downloaded the boot loader and then refused to
+run it, including the signed shim of the distribution, and stopped at the boot manager. To use
+Secure Boot, build with `firmware = "efi"` and enable Secure Boot on the resulting virtual machine
+or template afterwards, in the vSphere Client under **VM Options**, **Boot Options**, or with
+`govc device.boot -vm <name> -firmware efi -secure`. In testing, a Rocky Linux 9.9 virtual machine
+built with `network_boot` booted with Secure Boot enabled afterwards, and the guest reported
+`SecureBoot enabled`.
+
+#### IPv6 (Not Verified)
+
+-> **Note:** IPv6 (`protocol = "httpv6"`) is not verified. The plugin sets `httpv6` and writes a
+bracketed URL, and the host passes the URL to the firmware, but in testing the firmware did not
+connect to the web server over IPv6 on a network with router-advertised addresses and no DHCPv6.
+Use `httpv4` unless you have verified IPv6 boot on your network.
+
+#### HTTPS (Experimental)
+
+~> **Experimental:** Support for `https` is experimental and limited. Use `http` unless you have a
+boot loader that supports TLS and you have tested the whole boot. Packer prints a warning when an
+`https` URL is used.
+
+What was verified, with ESX 8.0.3 and Rocky Linux 9.9:
+
+- The firmware downloads the boot loader over `https` when `ca_certificate` is the CA that signed
+  the web server certificate, and refuses the download when the CA is different.
+- The web server certificate must include a subject alternative name that matches the host in the
+  URL, such as an IP address SAN when the URL uses an IP address.
+
+Limitations:
+
+- **The boot loader usually cannot continue over `https`.** `network_boot` configures only the
+  firmware. After the firmware downloads the boot loader, the boot loader reads `grub.cfg`, the
+  kernel, and the initial RAM disk. The GRUB that ships with RHEL-family distributions has no TLS
+  support, so the boot stops after the boot loader starts and the installation does not begin. An
+  unattended installation over `https` was **not** completed with any distribution. Ubuntu, Debian,
+  and Photon OS were not tested with `https`.
+- **The installer is not affected by `ca_certificate`.** The firmware trusting the CA does not make
+  the operating system installer trust it. The kernel arguments, such as `inst.repo` and
+  `inst.ks`, need their own `http` URLs or their own trust configuration.
+- **Exactly one CA certificate.** The file must contain a single X.509 certificate in PEM or DER
+  format. A chain, a private key, and client certificates (mutual TLS) are not supported.
+- **Packer's HTTP server does not support `https`.** Use your own `https` web server. The
+  `{{ .HTTPIP }}` and `{{ .HTTPPort }}` variables cannot be used with an `https` URL.
+- **A datastore certificate must be a DER file** ending in `.der`, and the plugin does not check
+  that it is a valid certificate. A local certificate is checked and uploaded next to the virtual
+  machine, and deleted after the build.
+- **Not verified:** IPv6, intermediate CA chains, expired or revoked certificates, and TLS
+  versions or cipher suites other than what the firmware negotiated in testing.
+
+**Required**:
+
+<!-- Code generated from the comments of the NetworkBootConfig struct in builder/vsphere/common/network_boot_config.go; DO NOT EDIT MANUALLY -->
+
+- `url` (string) - The URL of the EFI boot loader to boot from, using `http` or `https`.
+  The URL must not include a username or password. To use the HTTP server
+  that Packer starts (`http_directory` or `http_content`), use the
+  `{{ .HTTPIP }}` and `{{ .HTTPPort }}` template variables, for example
+  `http://{{ .HTTPIP }}:{{ .HTTPPort }}/EFI/BOOT/grubx64.efi`. Do not add
+  brackets around `{{ .HTTPIP }}`; they are added for IPv6 addresses.
+  
+  -> **Note:** Do not put secrets in the URL. It is stored in the virtual
+  machine's advanced settings until the build removes it. Packer does not
+  print the query string or fragment.
+  
+  -> **Note:** The boot loader must be able to continue the boot on its
+  own. For RHEL-family distributions, use `grubx64.efi`, not the shim
+  (`BOOTX64.EFI`).
+  
+  ~> **Experimental:** `https` is experimental and limited. Use `http` unless
+  your boot loader supports TLS.
+
+<!-- End of code generated from the comments of the NetworkBootConfig struct in builder/vsphere/common/network_boot_config.go; -->
+
+
+**Optional**:
+
+<!-- Code generated from the comments of the NetworkBootConfig struct in builder/vsphere/common/network_boot_config.go; DO NOT EDIT MANUALLY -->
+
+- `protocol` (string) - The network protocol to use: `httpv4` or `httpv6`.
+  Defaults to `httpv4`.
+
+- `ca_certificate` (string) - The CA certificate the firmware uses to verify an `https` server. Required
+  when `url` uses `https`, and not allowed with `http`.
+  
+  ~> **Experimental:** `https` support is experimental and limited. The
+  firmware can download the boot loader over `https`, but the boot loader
+  that ships with most distributions, such as the GRUB of RHEL-family
+  distributions, cannot continue over `https`. See the limitations in the
+  Network Boot Configuration section.
+  
+  Specify either the path to a local file containing one X.509 certificate
+  in PEM or DER format, or a path to an existing DER file on a datastore,
+  such as `[datastore] certs/boot-ca.der`. A local file is uploaded to the
+  virtual machine folder for the build and deleted after the build.
+  A file on a datastore is never deleted.
+  
+  ~> **Note:** The firmware trusting the CA does not make the operating
+  system installer trust it. Downloads by the installer, such as the
+  kickstart file or packages, are separate connections.
+
+<!-- End of code generated from the comments of the NetworkBootConfig struct in builder/vsphere/common/network_boot_config.go; -->
 
 
 ### Wait Configuration

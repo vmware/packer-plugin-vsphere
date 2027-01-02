@@ -72,6 +72,11 @@ type Config struct {
 	// [content library destination configuration](#content-library-destination-configuration)
 	// is specified. If set, `convert_to_template` must be set to `false`.
 	ContentLibraryDestinationConfig *common.ContentLibraryDestinationConfig `mapstructure:"content_library_destination"`
+	// Boot the virtual machine firmware from an HTTP or HTTPS URL instead of an
+	// ISO image. Refer to the [network boot configuration](#network-boot-configuration)
+	// section. Requires `firmware` to be `efi` or `efi-secure` and vSphere 8.0 Update 3
+	// (ESXi 8.0.3) or later.
+	NetworkBoot *common.NetworkBootConfig `mapstructure:"network_boot"`
 	// Overwrite files in the local cache if they already exist.
 	// Defaults to `false`.
 	LocalCacheOverwrite bool `mapstructure:"local_cache_overwrite"`
@@ -105,6 +110,9 @@ func (c *Config) Prepare(raws ...any) ([]string, error) {
 		InterpolateFilter: &interpolate.RenderFilter{
 			Exclude: []string{
 				"boot_command",
+				// Rendered in Prepare, which keeps the HTTP server variables
+				// for the run time.
+				"network_boot",
 			},
 		},
 	}, raws...)
@@ -144,6 +152,13 @@ func (c *Config) Prepare(raws ...any) ([]string, error) {
 	shutdownWarnings, shutdownErrs := c.ShutdownConfig.Prepare(c.Comm)
 	warnings = append(warnings, shutdownWarnings...)
 	errs = packersdk.MultiErrorAppend(errs, shutdownErrs...)
+
+	if c.NetworkBoot != nil {
+		hasHTTPServer := c.HTTPDir != "" || len(c.HTTPContent) > 0
+		nbWarnings, nbErrs := c.NetworkBoot.Prepare(&c.ctx, c.Firmware, hasHTTPServer, c.ConfigParams, c.BootOrder)
+		warnings = append(warnings, nbWarnings...)
+		errs = packersdk.MultiErrorAppend(errs, nbErrs...)
+	}
 
 	if c.Export != nil {
 		errs = packersdk.MultiErrorAppend(errs, c.Export.Prepare(&c.ctx, &c.LocationConfig, &c.PackerConfig)...)
